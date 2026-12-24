@@ -1,5 +1,6 @@
 #include "engine/assets/gltf_asset_loader.hpp"
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -42,6 +43,7 @@ int main() {
     const auto directory = std::filesystem::temp_directory_path();
     const auto validPath = directory / "sumy_gltf_loader_valid_test.gltf";
     const auto invalidPath = directory / "sumy_gltf_loader_invalid_test.gltf";
+    const auto instancedPath = directory / "sumy_gltf_loader_instanced_test.gltf";
 
     if (!writeFixture(validPath, fixture)) {
         std::cerr << "Failed to write valid temporary glTF fixture\n";
@@ -71,6 +73,46 @@ int main() {
         std::abs(mesh.vertices[0].normal[2]) > 0.001F) {
         std::cerr << "Loaded glTF geometry did not match the fixture expectations\n";
         return 3;
+    }
+
+    // Two nodes reference the same source mesh. The scene API must keep one
+    // geometry allocation and expose two independently transformed instances.
+    std::string instanced = fixture;
+    const std::string nodes = R"("nodes": [{"translation": [2, 0, 0], "children": [1]}, {"translation": [0, 3, 0], "scale": [2, 1, 1], "mesh": 0}])";
+    const auto nodesPosition = instanced.find(nodes);
+    if (nodesPosition == std::string::npos) {
+        std::cerr << "Could not locate nodes in instancing fixture\n";
+        return 4;
+    }
+    instanced.replace(nodesPosition, nodes.size(),
+        R"("nodes": [{"translation": [2, 0, 0], "children": [1]}, {"translation": [0, 3, 0], "scale": [2, 1, 1], "mesh": 0}, {"translation": [0, 0, 4], "mesh": 0}])");
+    const std::string roots = R"("scenes": [{"nodes": [0]}])";
+    const auto rootsPosition = instanced.find(roots);
+    if (rootsPosition == std::string::npos) {
+        std::cerr << "Could not locate scene roots in instancing fixture\n";
+        return 5;
+    }
+    instanced.replace(rootsPosition, roots.size(), R"("scenes": [{"nodes": [0, 2]}])");
+    if (!writeFixture(instancedPath, instanced)) {
+        std::cerr << "Failed to write instanced glTF fixture\n";
+        return 6;
+    }
+    sumy::GltfSceneData scene;
+    error.clear();
+    if (!loader.loadScene(instancedPath, scene, error)) {
+        std::cerr << "glTF scene load failed: " << error << '\\n';
+        std::filesystem::remove(instancedPath);
+        return 7;
+    }
+    std::filesystem::remove(instancedPath);
+    if (scene.meshes.size() != 1 || scene.instances.size() != 2 ||
+        scene.instances[0].meshIndex != scene.instances[1].meshIndex ||
+        scene.meshes[0].vertices.size() != 3 || scene.meshes[0].indices.size() != 3 ||
+        std::abs(scene.instances[0].worldTransform[12] - 2.0F) > 0.001F ||
+        std::abs(scene.instances[0].worldTransform[13] - 3.0F) > 0.001F ||
+        std::abs(scene.instances[1].worldTransform[14] - 4.0F) > 0.001F) {
+        std::cerr << "glTF repeated mesh instances did not share geometry and preserve transforms\\n";
+        return 8;
     }
 
     std::string malformed = fixture;
