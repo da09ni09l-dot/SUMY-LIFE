@@ -3,9 +3,9 @@
 
 #include "engine/assets/gltf_asset_loader.hpp"
 
-#include <array>
 #include <cmath>
 #include <limits>
+#include <unordered_map>
 
 namespace sumy {
 namespace {
@@ -50,7 +50,7 @@ bool finiteVertex(const GltfVertex& vertex) {
     return true;
 }
 
-bool transformVertex(GltfVertex& vertex, const cgltf_float* m) {
+bool transformVertex(GltfVertex& vertex, const float* m) {
     const float x=vertex.position[0], y=vertex.position[1], z=vertex.position[2];
     vertex.position[0]=m[0]*x+m[4]*y+m[8]*z+m[12];
     vertex.position[1]=m[1]*x+m[5]*y+m[9]*z+m[13];
@@ -69,160 +69,193 @@ bool transformVertex(GltfVertex& vertex, const cgltf_float* m) {
     return finiteVertex(vertex);
 }
 
+bool extractMesh(const cgltf_mesh& source, GltfMeshData& mesh, std::string& error) {
+    mesh = {};
+    for (cgltf_size primitiveIndex=0; primitiveIndex<source.primitives_count; ++primitiveIndex) {
+        const cgltf_primitive& primitive=source.primitives[primitiveIndex];
+        if (primitive.type != cgltf_primitive_type_triangles) {
+            error="Only triangle-list glTF primitives are supported by the initial geometry loader";
+            return false;
+        }
+        const cgltf_accessor* positions=nullptr;
+        const cgltf_accessor* normals=nullptr;
+        const cgltf_accessor* texcoords=nullptr;
+        for (cgltf_size attributeIndex=0; attributeIndex<primitive.attributes_count; ++attributeIndex) {
+            const cgltf_attribute& attribute=primitive.attributes[attributeIndex];
+            if (attribute.type==cgltf_attribute_type_position && attribute.index==0) positions=attribute.data;
+            else if (attribute.type==cgltf_attribute_type_normal && attribute.index==0) normals=attribute.data;
+            else if (attribute.type==cgltf_attribute_type_texcoord && attribute.index==0) texcoords=attribute.data;
+        }
+        if (positions==nullptr || positions->type!=cgltf_type_vec3 || positions->count==0 ||
+            (normals && (normals->type!=cgltf_type_vec3 || normals->count!=positions->count)) ||
+            (texcoords && (texcoords->type!=cgltf_type_vec2 || texcoords->count!=positions->count))) {
+            error="glTF primitive POSITION/NORMAL/TEXCOORD_0 accessors have incompatible types or counts";
+            return false;
+        }
+        if (mesh.vertices.size()>std::numeric_limits<std::uint32_t>::max() ||
+            positions->count>std::numeric_limits<std::uint32_t>::max()-mesh.vertices.size()) {
+            error="glTF primitive exceeds 32-bit vertex indexing";
+            return false;
+        }
+        if (primitive.indices &&
+            (primitive.indices->type!=cgltf_type_scalar || primitive.indices->count==0 ||
+             primitive.indices->count%3!=0)) {
+            error="glTF triangle primitive index accessor must contain a non-empty multiple of three scalar indices";
+            return false;
+        }
+        const std::uint32_t vertexBase=static_cast<std::uint32_t>(mesh.vertices.size());
+        for (cgltf_size v=0; v<positions->count; ++v) {
+            GltfVertex vertex{};
+            if (!cgltf_accessor_read_float(positions,v,vertex.position,3) ||
+                (normals && !cgltf_accessor_read_float(normals,v,vertex.normal,3)) ||
+                (texcoords && !cgltf_accessor_read_float(texcoords,v,vertex.texcoord,2))) {
+                error="Unable to read glTF vertex attribute accessor";
+                return false;
+            }
+            if (!finiteVertex(vertex)) { error="glTF vertex attributes contain a non-finite value"; return false; }
+            mesh.vertices.push_back(vertex);
+        }
+        if (primitive.indices) {
+            for (cgltf_size k=0; k<primitive.indices->count; ++k) {
+                const cgltf_size local=cgltf_accessor_read_index(primitive.indices,k);
+                if (local>=positions->count ||
+                    local>std::numeric_limits<std::uint32_t>::max()-vertexBase) {
+                    error="glTF index is outside the POSITION accessor";
+                    return false;
+                }
+                mesh.indices.push_back(vertexBase+static_cast<std::uint32_t>(local));
+            }
+        } else {
+            if (positions->count%3!=0) {
+                error="Non-indexed glTF triangle primitive vertex count must be a multiple of three";
+                return false;
+            }
+            for (cgltf_size k=0; k<positions->count; ++k)
+                mesh.indices.push_back(vertexBase+static_cast<std::uint32_t>(k));
+        }
+    }
+    if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size()%3!=0) {
+        error="glTF mesh contains no complete triangle geometry";
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 bool GltfAssetLoader::inspect(const std::filesystem::path& path,
                               GltfAssetInfo& info, std::string& error) const {
-    info = {};
-    error.clear();
+    info={}; error.clear();
     ParsedAsset asset;
-    if (!parseAsset(path, asset, error)) return false;
-    info.meshCount = asset.data->meshes_count;
-    info.nodeCount = asset.data->nodes_count;
-    info.materialCount = asset.data->materials_count;
+    if (!parseAsset(path,asset,error)) return false;
+    info.meshCount=asset.data->meshes_count;
+    info.nodeCount=asset.data->nodes_count;
+    info.materialCount=asset.data->materials_count;
+    return true;
+}
+
+bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData& scene,
+                                std::string& error) const {
+    scene={}; error.clear();
+    ParsedAsset asset;
+    if (!parseAsset(path,asset,error)) return false;
+
+    std::unordered_map<const cgltf_mesh*,std::uint32_t> meshLookup;
+    const auto addInstance = [&](const cgltf_mesh* source, const float* transform) -> bool {
+        if (!source) return true;
+        auto found=meshLookup.find(source);
+        std::uint32_t meshIndex{};
+        if (found==meshLookup.end()) {
+            if (scene.meshes.size()>=std::numeric_limits<std::uint32_t>::max()) {
+                error="glTF scene has too many unique meshes for 32-bit instance references";
+                return false;
+            }
+            GltfMeshData geometry;
+            if (!extractMesh(*source,geometry,error)) return false;
+            meshIndex=static_cast<std::uint32_t>(scene.meshes.size());
+            scene.meshes.push_back(std::move(geometry));
+            meshLookup.emplace(source,meshIndex);
+        } else meshIndex=found->second;
+
+        GltfMeshInstance instance{};
+        instance.meshIndex=meshIndex;
+        if (transform) {
+            for (std::size_t i=0;i<16;++i) instance.worldTransform[i]=transform[i];
+        } else {
+            instance.worldTransform={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+        }
+        scene.instances.push_back(instance);
+        return true;
+    };
+
+    const auto collectNode = [&](const cgltf_node* root, auto&& self) -> bool {
+        if (root->mesh) {
+            std::array<cgltf_float,16> world{};
+            cgltf_node_transform_world(root,world.data());
+            if (!addInstance(root->mesh,world.data())) return false;
+        }
+        for (cgltf_size child=0;child<root->children_count;++child)
+            if (!self(root->children[child],self)) return false;
+        return true;
+    };
+
+    if (asset.data->scenes_count>0) {
+        const cgltf_scene* selected=asset.data->scene ? asset.data->scene : &asset.data->scenes[0];
+        for (cgltf_size root=0;root<selected->nodes_count;++root)
+            if (!collectNode(selected->nodes[root],collectNode)) { scene={}; return false; }
+    } else if (asset.data->nodes_count>0) {
+        for (cgltf_size n=0;n<asset.data->nodes_count;++n)
+            if (asset.data->nodes[n].parent==nullptr &&
+                !collectNode(&asset.data->nodes[n],collectNode)) { scene={}; return false; }
+    } else {
+        for (cgltf_size n=0;n<asset.data->meshes_count;++n)
+            if (!addInstance(&asset.data->meshes[n],nullptr)) { scene={}; return false; }
+    }
+
+    if (scene.meshes.empty() || scene.instances.empty()) {
+        error="glTF scene contains no complete triangle mesh instances";
+        scene={};
+        return false;
+    }
     return true;
 }
 
 bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
                                    GltfMeshData& mesh, std::string& error) const {
-    mesh = {};
-    error.clear();
-    ParsedAsset asset;
-    if (!parseAsset(path, asset, error)) return false;
-
-    struct MeshInstance { const cgltf_mesh* mesh; std::array<cgltf_float, 16> transform; };
-    std::vector<MeshInstance> instances;
-    const auto collectNode = [&](const cgltf_node* root, auto&& self) -> void {
-        if (root->mesh != nullptr) {
-            MeshInstance instance{};
-            instance.mesh = root->mesh;
-            cgltf_node_transform_world(root, instance.transform.data());
-            instances.push_back(instance);
+    mesh={};
+    GltfSceneData scene;
+    if (!loadScene(path,scene,error)) return false;
+    for (const GltfMeshInstance& instance:scene.instances) {
+        if (instance.meshIndex>=scene.meshes.size()) {
+            error="glTF scene instance references a missing mesh";
+            mesh={};
+            return false;
         }
-        for (cgltf_size child=0; child<root->children_count; ++child) self(root->children[child], self);
-    };
-    if (asset.data->scenes_count > 0) {
-        const cgltf_scene* scene = asset.data->scene != nullptr ? asset.data->scene : &asset.data->scenes[0];
-        for (cgltf_size root=0; root<scene->nodes_count; ++root) collectNode(scene->nodes[root], collectNode);
-    } else if (asset.data->nodes_count > 0) {
-        for (cgltf_size n=0; n<asset.data->nodes_count; ++n)
-            if (asset.data->nodes[n].parent == nullptr) collectNode(&asset.data->nodes[n], collectNode);
-    } else {
-        for (cgltf_size n=0; n<asset.data->meshes_count; ++n)
-            instances.push_back({&asset.data->meshes[n], {}});
-    }
-    for (const MeshInstance& instance : instances) {
-        const cgltf_mesh& sourceMesh = *instance.mesh;
-        const cgltf_float* worldTransform = asset.data->nodes_count > 0 ? instance.transform.data() : nullptr;
-        for (cgltf_size primitiveIndex = 0;
-             primitiveIndex < sourceMesh.primitives_count; ++primitiveIndex) {
-            const cgltf_primitive& primitive = sourceMesh.primitives[primitiveIndex];
-            if (primitive.type != cgltf_primitive_type_triangles) {
-                error = "Only triangle-list glTF primitives are supported by the initial geometry loader";
-                mesh = {};
-                return false;
-            }
-
-            const cgltf_accessor* positions = nullptr;
-            const cgltf_accessor* normals = nullptr;
-            const cgltf_accessor* texcoords = nullptr;
-            for (cgltf_size attributeIndex = 0;
-                 attributeIndex < primitive.attributes_count; ++attributeIndex) {
-                const cgltf_attribute& attribute = primitive.attributes[attributeIndex];
-                if (attribute.type == cgltf_attribute_type_position && attribute.index == 0) {
-                    positions = attribute.data;
-                } else if (attribute.type == cgltf_attribute_type_normal && attribute.index == 0) {
-                    normals = attribute.data;
-                } else if (attribute.type == cgltf_attribute_type_texcoord && attribute.index == 0) {
-                    texcoords = attribute.data;
-                }
-            }
-
-            if (positions == nullptr || positions->type != cgltf_type_vec3 ||
-                positions->count == 0 ||
-                (normals != nullptr &&
-                 (normals->type != cgltf_type_vec3 || normals->count != positions->count)) ||
-                (texcoords != nullptr &&
-                 (texcoords->type != cgltf_type_vec2 || texcoords->count != positions->count))) {
-                error = "glTF primitive POSITION/NORMAL/TEXCOORD_0 accessors have incompatible types or counts";
-                mesh = {};
-                return false;
-            }
-            if (mesh.vertices.size() > std::numeric_limits<std::uint32_t>::max() ||
-                positions->count > std::numeric_limits<std::uint32_t>::max() - mesh.vertices.size()) {
-                error = "glTF primitive exceeds 32-bit vertex indexing";
-                mesh = {};
-                return false;
-            }
-            if (primitive.indices != nullptr &&
-                (primitive.indices->type != cgltf_type_scalar ||
-                 primitive.indices->count == 0 || primitive.indices->count % 3 != 0)) {
-                error = "glTF triangle primitive index accessor must contain a non-empty multiple of three scalar indices";
-                mesh = {};
-                return false;
-            }
-
-            const std::uint32_t vertexBase = static_cast<std::uint32_t>(mesh.vertices.size());
-            for (cgltf_size vertexIndex = 0; vertexIndex < positions->count; ++vertexIndex) {
-                GltfVertex vertex{};
-                if (!cgltf_accessor_read_float(positions, vertexIndex, vertex.position, 3)) {
-                    error = "Unable to read glTF POSITION accessor";
-                    mesh = {};
-                    return false;
-                }
-                if (normals != nullptr &&
-                    !cgltf_accessor_read_float(normals, vertexIndex, vertex.normal, 3)) {
-                    error = "Unable to read glTF NORMAL accessor";
-                    mesh = {};
-                    return false;
-                }
-                if (texcoords != nullptr &&
-                    !cgltf_accessor_read_float(texcoords, vertexIndex, vertex.texcoord, 2)) {
-                    error = "Unable to read glTF TEXCOORD_0 accessor";
-                    mesh = {};
-                    return false;
-                }
-                if (worldTransform != nullptr && !transformVertex(vertex, worldTransform)) {
-                    error = "glTF node transform is singular or produced invalid vertex data";
-                    mesh = {};
-                    return false;
-                }
-                if (!finiteVertex(vertex)) {
-                    error = "glTF vertex attributes contain a non-finite value";
-                    mesh = {};
-                    return false;
-                }
-                mesh.vertices.push_back(vertex);
-            }
-
-            if (primitive.indices != nullptr) {
-                for (cgltf_size index = 0; index < primitive.indices->count; ++index) {
-                    const cgltf_size localIndex = cgltf_accessor_read_index(primitive.indices, index);
-                    if (localIndex >= positions->count ||
-                        localIndex > std::numeric_limits<std::uint32_t>::max() - vertexBase) {
-                        error = "glTF index is outside the POSITION accessor";
-                        mesh = {};
-                        return false;
-                    }
-                    mesh.indices.push_back(vertexBase + static_cast<std::uint32_t>(localIndex));
-                }
-            } else {
-                if (positions->count % 3 != 0) {
-                    error = "Non-indexed glTF triangle primitive vertex count must be a multiple of three";
-                    mesh = {};
-                    return false;
-                }
-                for (cgltf_size index = 0; index < positions->count; ++index) {
-                    mesh.indices.push_back(vertexBase + static_cast<std::uint32_t>(index));
-                }
-            }
+        const GltfMeshData& source=scene.meshes[instance.meshIndex];
+        if (mesh.vertices.size()>std::numeric_limits<std::uint32_t>::max() ||
+            source.vertices.size()>std::numeric_limits<std::uint32_t>::max()-mesh.vertices.size()) {
+            error="Flattened glTF scene exceeds 32-bit vertex indexing";
+            mesh={};
+            return false;
         }
-    }
-
-    if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0) {
-        error = "glTF asset contains no complete triangle geometry";
-        mesh = {};
-        return false;
+        const std::uint32_t base=static_cast<std::uint32_t>(mesh.vertices.size());
+        for (GltfVertex vertex:source.vertices) {
+            if (!transformVertex(vertex,instance.worldTransform.data())) {
+                error="glTF node transform is singular or produced invalid vertex data";
+                mesh={};
+                return false;
+            }
+            mesh.vertices.push_back(vertex);
+        }
+        for (const std::uint32_t index:source.indices) {
+            if (index>=source.vertices.size() ||
+                index>std::numeric_limits<std::uint32_t>::max()-base) {
+                error="glTF mesh index is outside the source vertex array";
+                mesh={};
+                return false;
+            }
+            mesh.indices.push_back(base+index);
+        }
     }
     return true;
 }
