@@ -31,7 +31,7 @@ Updated: 2026-12-24
 - [x] Add GPU resource cleanup and depth-target resize handling (compile-verified)
 - [x] Preserve the current renderer as a fallback during transition
 
-GPU triangle test mode: launch with `--gpu-triangle-test`. The normal launch continues to use the software-projected renderer fallback. Shader build outputs are generated when DXC is available; the Windows CI workflow installs DXC.
+GPU diagnostics: `--gpu-triangle-test` exercises the vertex-ID triangle; `--gpu-mesh-test` exercises staging upload, vertex/index buffers, and indexed drawing. The normal launch continues to use the software-projected renderer fallback. Shader build outputs are generated when DXC is available; the Windows CI workflow installs DXC.
 
 Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
 
@@ -39,7 +39,7 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 **CPU-side geometry extraction: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The Windows CI workflow now runs CTest after building; the glTF geometry regression test passed in run 51578896844.
 
-This is not yet visible model rendering: GPU vertex/index buffer upload, a vertex-input graphics pipeline, transforms, materials/textures, and scene integration remain pending. The existing regular scene still uses the software-projected box prototype.
+The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, and indexed draw submission. A new `--gpu-mesh-test` diagnostic uploads and draws a small synthetic indexed triangle. Windows CI is currently checking this implementation. Runtime validation on a physical GPU is still pending. Loading arbitrary glTF files into the scene, model transforms/camera matrices, materials/textures, and integration into the regular city scene remain future work. The normal game launch still uses the software-projected box prototype.
 
 ## Current prototype controls
 
@@ -60,7 +60,7 @@ This is not yet visible model rendering: GPU vertex/index buffer upload, a verte
 
 ## Renderer limitations
 
-The current normal 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. The separate GPU test path now has a compile-verified triangle pipeline, but it has not yet been runtime-verified. There are no textured city models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
+The current normal 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. The separate GPU test path now includes triangle and indexed-mesh pipelines; their latest mesh changes are awaiting Windows CI, and neither path has been runtime-verified on the target hardware. There are no textured city models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
 
 ## Verification
 
