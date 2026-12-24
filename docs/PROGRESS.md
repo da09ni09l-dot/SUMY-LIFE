@@ -19,19 +19,21 @@ Updated: 2026-12-24
 
 ## Current milestone: GPU renderer foundation
 
-**Milestone implementation progress: 4/9 tasks (44%).** This is progress within the GPU-renderer milestone, not the percentage of the entire game. Windows CI has compiled the SDL GPU device/window lifecycle and the new swapchain clear-pass/depth-target code. Runtime execution on a real GPU is not yet verified, and no triangle or shader pipeline is implemented yet.
+**Milestone implementation progress: 8/9 tasks (89%).** This percentage applies only to the GPU-renderer foundation milestone, not to the entire game. The GPU device runtime test is still pending. Windows CI has compiled the GPU triangle pipeline, shader loading, depth target, and resource lifecycle code, but this does not prove that the GPU path runs correctly on a physical device.
 
 - [x] Review SDL3 GPU API and supported backend requirements
 - [x] Add isolated SDL GPU device/window lifecycle scaffolding
 - [x] Implement swapchain clear render pass with a resizable depth target (compile-verified)
 - [x] Add a renderer backend interface separating scene rendering from SDL platform setup (software fallback adapter)
 - [ ] Validate GPU device creation and swapchain presentation at runtime
-- [ ] Add depth-buffered triangle rendering
-- [ ] Add shader loading and a basic material pipeline
-- [ ] Add GPU resource cleanup and resize handling
+- [x] Implement depth-buffered triangle rendering path (Windows CI compile-verified; runtime pending)
+- [x] Add shader loading and a basic graphics pipeline (DXIL/SPIR-V build outputs; runtime pending)
+- [x] Add GPU resource cleanup and depth-target resize handling (compile-verified)
 - [x] Preserve the current renderer as a fallback during transition
 
-Technical notes: docs/GPU_RENDERER_NOTES.md. The notes explicitly target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
+GPU triangle test mode: launch with `--gpu-triangle-test`. The normal launch continues to use the software-projected renderer fallback. Shader build outputs are generated when DXC is available; the Windows CI workflow installs DXC.
+
+Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
 
 ## Current prototype controls
 
@@ -52,12 +54,12 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes explicitly target the rep
 
 ## Renderer limitations
 
-The current 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. It has no textured models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
+The current normal 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. The separate GPU test path now has a compile-verified triangle pipeline, but it has not yet been runtime-verified. There are no textured city models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
 
 ## Verification
 
-GitHub Actions Windows build succeeded for commit 3bde9a29df748ee83dd47c9e66fdd5a38df7d8aa:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51525412633
+Latest Windows CI build succeeded for commit 6801252ad7b4f6c39b142c964900e7e568ae51ce:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51561614315
 
 This confirms compilation in the configured Windows CI environment. It does not yet confirm runtime behavior on the target laptop or Linux compatibility.
 
