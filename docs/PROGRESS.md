@@ -19,12 +19,13 @@ Updated: 2026-12-24
 
 ## Current milestone: GPU renderer foundation
 
-**Milestone implementation progress: 2/8 tasks (25%).** This is progress within the GPU-renderer milestone, not the percentage of the entire game. The SDL GPU device/window lifecycle code is now in the repository; its first Windows CI compile is still pending. No GPU frame rendering or depth buffer is implemented yet.
+**Milestone implementation progress: 3/9 tasks (33%).** This is progress within the GPU-renderer milestone, not the percentage of the entire game. Windows CI has compiled the SDL GPU device/window lifecycle and the new swapchain clear-pass/depth-target code. Runtime execution on a real GPU is not yet verified, and no triangle or shader pipeline is implemented yet.
 
 - [x] Review SDL3 GPU API and supported backend requirements
-- [x] Add isolated SDL GPU device/window lifecycle scaffolding (CI verification pending)
+- [x] Add isolated SDL GPU device/window lifecycle scaffolding
+- [x] Implement swapchain clear render pass with a resizable depth target (compile-verified)
 - [ ] Add a renderer backend interface separating scene rendering from SDL platform setup
-- [ ] Create and validate a minimal GPU device and swapchain
+- [ ] Validate GPU device creation and swapchain presentation at runtime
 - [ ] Add depth-buffered triangle rendering
 - [ ] Add shader loading and a basic material pipeline
 - [ ] Add GPU resource cleanup and resize handling
