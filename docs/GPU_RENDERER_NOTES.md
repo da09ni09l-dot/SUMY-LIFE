@@ -1,0 +1,60 @@
+# GPU Renderer Implementation Notes
+
+## Goal
+
+Replace the CPU-projected triangle path with a real GPU pipeline incrementally, while keeping the existing renderer available as a fallback until the new path is verified.
+
+## API baseline
+
+The project currently pins SDL 3.2.10. The GPU implementation must use APIs available in that release; do not copy newer SDL 3.6-only APIs such as `SDL_BeginGPURenderPass2` or `SDL_CreateGPUShader2`.
+
+The SDL3 GPU workflow for the pinned API is:
+
+1. Create an `SDL_GPUDevice` with `SDL_CreateGPUDevice`, declaring the shader binary formats the build will ship.
+2. Claim the application window with `SDL_ClaimWindowForGPUDevice`.
+3. Query the swapchain format with `SDL_GetGPUSwapchainTextureFormat`.
+4. Create a depth texture with `SDL_CreateGPUTexture` and `SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET`.
+5. Per frame, acquire a command buffer and swapchain texture using `SDL_AcquireGPUCommandBuffer` and `SDL_WaitAndAcquireGPUSwapchainTexture`.
+6. Begin a render pass with `SDL_BeginGPURenderPass`, supplying both color and depth/stencil targets.
+7. Bind a graphics pipeline and vertex buffers, issue draw calls, end the pass, and submit the command buffer.
+8. On shutdown, wait for GPU work, release owned GPU resources, release the window claim, and destroy the device.
+
+## Shader and backend strategy
+
+SDL GPU does not compile GLSL/HLSL source at runtime through `SDL_CreateGPUShader`; it consumes shader binaries matching the selected backend. The renderer therefore needs a deliberate shader asset pipeline.
+
+Initial Windows targets:
+- Direct3D 12 with DXIL shader binaries.
+- Vulkan with SPIR-V shader binaries where the driver supports it.
+
+The device should select a backend compatible with the shader formats actually packaged. Backend choice and shader availability must be logged. A fallback path must remain available if device creation or window claiming fails.
+
+## Depth buffer
+
+The depth attachment is a GPU texture created with `SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET`. Its dimensions must track the swapchain pixel dimensions. Recreate it on resize, after ensuring prior GPU work no longer references the old resource. The render pass clears depth at the start of each frame and uses a depth-enabled graphics pipeline for geometry.
+
+## Compatibility and performance
+
+- Do not assume every target GPU supports every backend. Probe device creation and report a clear error.
+- The current target laptop's exact GPU is not yet confirmed, so no performance or backend compatibility claim is made.
+- Keep initial render targets at the window's native pixel size; add scalable render resolution later if profiling shows it is needed.
+- Avoid per-frame GPU resource creation. Reuse buffers, textures, and pipelines.
+- Keep the software-projected renderer as a fallback until the GPU path passes CI compilation and a runtime smoke test on actual hardware.
+
+## Immediate implementation sequence
+
+1. Add a renderer-backend boundary without changing visible behavior.
+2. Add GPU device/window lifecycle in an isolated implementation.
+3. Add swapchain clear and a resize-aware depth attachment.
+4. Add a minimal triangle pipeline with packaged shader binaries.
+5. Port scene meshes and camera transforms.
+6. Add materials, texture loading, and lighting after depth-tested geometry is stable.
+
+## References
+
+- SDL3 GPU overview: https://wiki.libsdl.org/SDL3/CategoryGPU
+- SDL_CreateGPUDevice: https://wiki.libsdl.org/SDL3/SDL_CreateGPUDevice
+- SDL_ClaimWindowForGPUDevice: https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
+- SDL_GPUTextureCreateInfo: https://wiki.libsdl.org/SDL3/SDL_GPUTextureCreateInfo
+- SDL_GPUDepthStencilTargetInfo: https://wiki.libsdl.org/SDL3/SDL_GPUDepthStencilTargetInfo
+- SDL_BeginGPURenderPass: https://wiki.libsdl.org/SDL3/SDL_BeginGPURenderPass
