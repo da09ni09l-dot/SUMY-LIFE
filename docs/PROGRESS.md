@@ -2,19 +2,29 @@
 
 Updated: 2026-12-24
 
-## Current milestone: Window and first scene
+## Current milestone: Window and first 3D scene
 
-**Implementation progress: 5/9 tasks (56%).**
+**Implementation progress: 8/10 tasks (80%).** This is progress within the current foundation milestone, not the percentage of the entire game completed.
 
 - [x] SDL3 window creation
 - [x] Main event loop and close handling
 - [x] Escape key handling
 - [x] Frame counter and FPS display in window title
-- [x] Initial renderer interface and placeholder street scene (2D only)
-- [ ] Mouse input and camera controls
-- [ ] Real 3D renderer and camera
-- [ ] 3D ground plane and test scene
+- [x] Renderer interface and initial scene pipeline
+- [x] Keyboard movement and look controls
+- [x] Software-projected 3D renderer prototype
+- [x] 3D ground, street, apartment blocks and test scene
+- [ ] Mouse-look controls
 - [ ] Verify build through CI and fix platform issues
+
+## Current prototype controls
+
+- W / S: move forward and backward
+- A / D: move sideways
+- Left / Right arrows or Q / E: look left and right
+- Up / Down arrows: look up and down
+- Space / Left Ctrl: move camera vertically
+- Escape: quit
 
 ## Completed repository foundation
 
@@ -23,10 +33,14 @@ Updated: 2026-12-24
 - Initial Sumy world configuration and staged roadmap
 - Windows GitHub Actions build workflow added
 
-## Important verification note
+## Renderer limitations
 
-The source files have been saved and read back from GitHub. The GitHub Actions workflow has not yet reported a run, and no local compiler was available in this workflow to claim a successful build. Therefore the current percentage measures implemented milestone tasks, not a verified playable game.
+The current 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. It has no textured models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
+
+## Verification note
+
+Source files have been saved and read back from GitHub. A successful compiler/CI run has not yet been confirmed, so this progress percentage counts implemented tasks rather than verified release readiness.
 
 ## Overall game status
 
-Early prototype only. There is no finished 3D renderer, player, drivable vehicle, complete Sumy map, interiors, or life-simulation gameplay yet.
+Early prototype only. There is no complete Sumy map, player character, drivable vehicle, interiors, or life-simulation gameplay yet.
