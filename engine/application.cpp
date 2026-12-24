@@ -34,6 +34,10 @@ int Application::run() {
     }
 
     SDL_SetRenderVSync(renderer, 1);
+    if (!SDL_SetWindowRelativeMouseMode(window, true)) {
+        std::cerr << "Relative mouse mode unavailable: " << SDL_GetError() << '.\\n';
+    }
+    std::cout << "SUMY-LIFE prototype. WASD move, mouse look (arrows/QE fallback), Space/Ctrl fly, Escape quit.\\n";
     std::cout << "SUMY-LIFE prototype. WASD move, arrows/QE look, Space/Ctrl fly, Escape quit.\n";
 
     SceneRenderer scene;
