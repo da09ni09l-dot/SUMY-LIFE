@@ -19,30 +19,39 @@ Milestones are complete only after code and a reproducible check exist in the re
 - [x] Software-projected 3D renderer prototype
 - [x] 3D ground, street, apartment blocks and test scene
 - [x] Mouse-look controls
-- [ ] Verify build through CI and fix platform issues
+- [x] Verify Windows build through GitHub Actions
 
-## Milestone 2 — World pipeline
+## Milestone 2 — GPU renderer foundation
+- [ ] Review SDL3 GPU API and supported backend requirements
+- [ ] Add a renderer backend interface separating scene rendering from SDL platform setup
+- [ ] Create and validate a minimal GPU device and swapchain
+- [ ] Add depth-buffered triangle rendering
+- [ ] Add shader loading and a basic material pipeline
+- [ ] Add GPU resource cleanup and resize handling
+- [ ] Keep the current SDL_Renderer prototype available as a fallback during transition
+
+## Milestone 3 — World pipeline
 - [ ] glTF model loading
 - [ ] Terrain and road data pipeline
 - [ ] City-sector streaming
 - [ ] Building placement and LOD
 - [ ] Collision and navigation foundations
 
-## Milestone 3 — Player and interaction
+## Milestone 4 — Player and interaction
 - [ ] Third-person character controller
 - [ ] Vehicle entry and exit
 - [ ] Physical door interaction
 - [ ] Interior streaming
 - [ ] Save/load foundation
 
-## Milestone 4 — Sumy vertical slice
+## Milestone 5 — Sumy vertical slice
 - [ ] One carefully validated city area
 - [ ] Roads, sidewalks, landmarks and building exteriors
 - [ ] Basic traffic and pedestrians
 - [ ] Mini-map prototype
 - [ ] Performance profiling on an 8 GB RAM machine
 
-## Milestone 5 — Life simulation systems
+## Milestone 6 — Life simulation systems
 - [ ] Ukrainian hryvnia economy
 - [ ] Shops and checkout menus
 - [ ] Inventory
@@ -51,7 +60,7 @@ Milestones are complete only after code and a reproducible check exist in the re
 - [ ] Properties and furnishing
 - [ ] Vehicle ownership, fuel and service
 
-## Milestone 6 — Expansion and polish
+## Milestone 7 — Expansion and polish
 - [ ] Expand the city district by district
 - [ ] Unique interiors for key locations
 - [ ] Reusable interior templates for ordinary buildings
