@@ -1,5 +1,7 @@
 #include "engine/renderer/gpu_device_context.hpp"
 
+#include <SDL3/SDL_filesystem.h>
+
 #include <string>
 
 namespace sumy {
