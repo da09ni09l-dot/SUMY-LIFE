@@ -3,6 +3,7 @@
 
 #include "engine/assets/gltf_asset_loader.hpp"
 
+#include <cmath>
 #include <limits>
 
 namespace sumy {
@@ -26,20 +27,25 @@ bool parseAsset(const std::filesystem::path& path, ParsedAsset& asset,
                 std::to_string(static_cast<int>(parsed)) + ")";
         return false;
     }
-
     const cgltf_result buffers = cgltf_load_buffers(&options, asset.data, nativePath.c_str());
     if (buffers != cgltf_result_success) {
         error = "Unable to load glTF buffers (cgltf result " +
                 std::to_string(static_cast<int>(buffers)) + ")";
         return false;
     }
-
     const cgltf_result validation = cgltf_validate(asset.data);
     if (validation != cgltf_result_success) {
         error = "glTF validation failed (cgltf result " +
                 std::to_string(static_cast<int>(validation)) + ")";
         return false;
     }
+    return true;
+}
+
+bool finiteVertex(const GltfVertex& vertex) {
+    for (const float value : vertex.position) if (!std::isfinite(value)) return false;
+    for (const float value : vertex.normal) if (!std::isfinite(value)) return false;
+    for (const float value : vertex.texcoord) if (!std::isfinite(value)) return false;
     return true;
 }
 
@@ -51,7 +57,6 @@ bool GltfAssetLoader::inspect(const std::filesystem::path& path,
     error.clear();
     ParsedAsset asset;
     if (!parseAsset(path, asset, error)) return false;
-
     info.meshCount = asset.data->meshes_count;
     info.nodeCount = asset.data->nodes_count;
     info.materialCount = asset.data->materials_count;
@@ -91,10 +96,26 @@ bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
                 }
             }
 
-            if (positions == nullptr || positions->count == 0 ||
-                mesh.vertices.size() > std::numeric_limits<std::uint32_t>::max() ||
+            if (positions == nullptr || positions->type != cgltf_type_vec3 ||
+                positions->count == 0 ||
+                (normals != nullptr &&
+                 (normals->type != cgltf_type_vec3 || normals->count != positions->count)) ||
+                (texcoords != nullptr &&
+                 (texcoords->type != cgltf_type_vec2 || texcoords->count != positions->count))) {
+                error = "glTF primitive POSITION/NORMAL/TEXCOORD_0 accessors have incompatible types or counts";
+                mesh = {};
+                return false;
+            }
+            if (mesh.vertices.size() > std::numeric_limits<std::uint32_t>::max() ||
                 positions->count > std::numeric_limits<std::uint32_t>::max() - mesh.vertices.size()) {
-                error = "glTF triangle primitive has no valid POSITION accessor or exceeds 32-bit vertex indexing";
+                error = "glTF primitive exceeds 32-bit vertex indexing";
+                mesh = {};
+                return false;
+            }
+            if (primitive.indices != nullptr &&
+                (primitive.indices->type != cgltf_type_scalar ||
+                 primitive.indices->count == 0 || primitive.indices->count % 3 != 0)) {
+                error = "glTF triangle primitive index accessor must contain a non-empty multiple of three scalar indices";
                 mesh = {};
                 return false;
             }
@@ -119,6 +140,11 @@ bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
                     mesh = {};
                     return false;
                 }
+                if (!finiteVertex(vertex)) {
+                    error = "glTF vertex attributes contain a non-finite value";
+                    mesh = {};
+                    return false;
+                }
                 mesh.vertices.push_back(vertex);
             }
 
@@ -134,6 +160,11 @@ bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
                     mesh.indices.push_back(vertexBase + static_cast<std::uint32_t>(localIndex));
                 }
             } else {
+                if (positions->count % 3 != 0) {
+                    error = "Non-indexed glTF triangle primitive vertex count must be a multiple of three";
+                    mesh = {};
+                    return false;
+                }
                 for (cgltf_size index = 0; index < positions->count; ++index) {
                     mesh.indices.push_back(vertexBase + static_cast<std::uint32_t>(index));
                 }
