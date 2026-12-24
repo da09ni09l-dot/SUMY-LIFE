@@ -98,6 +98,28 @@ if(DXC_EXECUTABLE)
         )
         list(APPEND SUMY_SHADER_OUTPUTS "${DXIL_OUTPUT}" "${SPIRV_OUTPUT}")
     endforeach()
+
+    foreach(SHADER_STAGE IN ITEMS vert frag)
+        if(SHADER_STAGE STREQUAL "vert")
+            set(SHADER_PROFILE vs_6_0)
+        else()
+            set(SHADER_PROFILE ps_6_0)
+        endif()
+        set(SHADER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/mesh.${SHADER_STAGE}.hlsl")
+        set(DXIL_OUTPUT "${SUMY_SHADER_OUTPUT_DIR}/mesh.${SHADER_STAGE}.dxil")
+        set(SPIRV_OUTPUT "${SUMY_SHADER_OUTPUT_DIR}/mesh.${SHADER_STAGE}.spv")
+        add_custom_command(
+            OUTPUT "${DXIL_OUTPUT}" "${SPIRV_OUTPUT}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${SUMY_SHADER_OUTPUT_DIR}"
+            COMMAND "${DXC_EXECUTABLE}" -E main -T ${SHADER_PROFILE} -Fo "${DXIL_OUTPUT}" "${SHADER_SOURCE}"
+            COMMAND "${DXC_EXECUTABLE}" -spirv -fspv-target-env=vulkan1.0 -E main -T ${SHADER_PROFILE} -Fo "${SPIRV_OUTPUT}" "${SHADER_SOURCE}"
+            DEPENDS "${SHADER_SOURCE}"
+            VERBATIM
+            COMMENT "Compiling mesh ${SHADER_STAGE} shader to DXIL and SPIR-V"
+        )
+        list(APPEND SUMY_SHADER_OUTPUTS "${DXIL_OUTPUT}" "${SPIRV_OUTPUT}")
+    endforeach()
+
     add_custom_target(sumy_shaders ALL DEPENDS ${SUMY_SHADER_OUTPUTS})
     add_dependencies(sumy_life sumy_shaders)
     add_custom_command(TARGET sumy_life POST_BUILD
