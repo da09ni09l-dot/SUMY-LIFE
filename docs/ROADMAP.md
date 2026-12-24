@@ -2,6 +2,37 @@
 
 Milestones are complete only after code and a reproducible check exist in the repository.
 
+## Modern open-world design direction
+
+SUMY LIFE should use a contemporary open-world life-simulation format rather than reproduce the original GTA: San Andreas presentation. GTA is a reference for systemic depth and freedom, not a visual, content, or map template.
+
+### World access and buildings
+- [ ] Keep the city seamless at street level; avoid loading-screen transitions for ordinary doors where practical.
+- [ ] Every building designated as enterable has a physical, usable entrance door in the world.
+- [ ] Entering happens by approaching and interacting with the actual door; no floating entry markers, teleport pads, or menu-only entrances.
+- [ ] Stream interiors on demand behind the door transition, preserving player position and world state; use a short unobtrusive transition only when technically necessary.
+- [ ] Ordinary apartment blocks use reusable but varied interior layouts; important public places and selected homes receive bespoke layouts.
+- [ ] Support multi-floor buildings, stairwells, elevators where appropriate, apartment doors, and enterable private houses/cottages.
+- [ ] Make building access rules part of gameplay where appropriate (open hours, locked/private doors, keys or permissions), without arbitrarily blocking locations intended to be freely accessible.
+
+### Contemporary presentation and interaction
+- [ ] Build a modern, readable HUD and phone interface with map, GPS, contacts, notifications and service apps.
+- [ ] Use contextual interactions at physical objects (doors, counters, vehicles, furniture) instead of relying on old-style floating markers.
+- [ ] Support first- and third-person on-foot views with smooth switching, plus dedicated vehicle camera modes.
+- [ ] Use modern lighting/material workflows, detailed but efficient assets, animation blending, ambient audio and day/night/weather systems.
+- [ ] Keep accessibility and usability in mind: remappable controls, scalable UI, subtitles and clear interaction prompts.
+
+### Open-world simulation
+- [ ] Make traffic and pedestrians respond to roads, crossings, signals, obstacles and the player.
+- [ ] Let the player enter, use and leave shops and public services physically; purchases happen at a clerk or checkout interface.
+- [ ] Keep player needs, jobs, money, properties, vehicles and inventory persistent through save/load.
+- [ ] Make GPS routes, map markers and navigation useful without turning the world into a list of teleport destinations.
+
+### Performance and streaming
+- [ ] Stream city sectors, interiors and asset bundles independently with explicit memory budgets.
+- [ ] Apply LOD, visibility culling, instancing and simplified collision geometry.
+- [ ] Prioritize stable frame pacing and playable low settings; the 8 GB RAM / 720p target must be measured on real hardware before being claimed.
+
 ## Milestone 0 — Repository and bootstrap
 - [x] Create repository
 - [x] Add CMake C++20 project
