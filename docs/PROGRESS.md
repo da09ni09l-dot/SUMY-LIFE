@@ -2,9 +2,9 @@
 
 Updated: 2026-12-24
 
-## Current milestone: Window and first 3D scene
+## Completed milestone: Window and first 3D scene
 
-**Implementation progress: 9/10 tasks (90%).** This is progress within the current foundation milestone, not the percentage of the entire game completed.
+**Milestone implementation and Windows CI build: 10/10 tasks (100%).** This percentage applies only to the first-window/3D-scene foundation milestone, not to the entire game.
 
 - [x] SDL3 window creation
 - [x] Main event loop and close handling
@@ -15,7 +15,20 @@ Updated: 2026-12-24
 - [x] Software-projected 3D renderer prototype
 - [x] 3D ground, street, apartment blocks and test scene
 - [x] Mouse-look controls
-- [ ] Verify build through CI and fix platform issues
+- [x] Verify Windows build through GitHub Actions
+
+## Current milestone: GPU renderer foundation
+
+**Implementation progress: 0%.** This is a new milestone; work has not yet been implemented.
+
+Planned tasks:
+- Review SDL3 GPU API and supported backend requirements
+- Separate renderer backend from platform/window setup
+- Create and validate a minimal GPU device and swapchain
+- Add depth-buffered triangle rendering
+- Add shader loading and a basic material pipeline
+- Add GPU resource cleanup and resize handling
+- Preserve the current renderer as a fallback during transition
 
 ## Current prototype controls
 
@@ -38,9 +51,12 @@ Updated: 2026-12-24
 
 The current 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. It has no textured models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
 
-## Verification note
+## Verification
 
-Source files have been saved and read back from GitHub. A successful compiler/CI run has not yet been confirmed, so this progress percentage counts implemented tasks rather than verified release readiness.
+GitHub Actions Windows build succeeded for commit 3bde9a29df748ee83dd47c9e66fdd5a38df7d8aa:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51525412633
+
+This confirms compilation in the configured Windows CI environment. It does not yet confirm runtime behavior on the target laptop or Linux compatibility.
 
 ## Overall game status
 
