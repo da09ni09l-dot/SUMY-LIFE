@@ -39,7 +39,7 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 **CPU-side geometry extraction: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The Windows CI workflow now runs CTest after building; the glTF geometry regression test passed in run 51578896844.
 
-The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, and indexed draw submission. A new `--gpu-mesh-test` diagnostic uploads and draws a small synthetic indexed triangle. Windows CI is currently checking this implementation. Runtime validation on a physical GPU is still pending. Loading arbitrary glTF files into the scene, model transforms/camera matrices, materials/textures, and integration into the regular city scene remain future work. The normal game launch still uses the software-projected box prototype.
+The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, and indexed draw submission. A new `--gpu-mesh-test` diagnostic uploads and draws a small synthetic indexed triangle. The Windows CI build and CTest passed in run 51591382329. Runtime validation on a physical GPU is still pending. Loading arbitrary glTF files into the scene, model transforms/camera matrices, materials/textures, and integration into the regular city scene remain future work. The normal game launch still uses the software-projected box prototype.
 
 ## Current prototype controls
 
@@ -60,14 +60,14 @@ The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a 
 
 ## Renderer limitations
 
-The current normal 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. The separate GPU test path now includes triangle and indexed-mesh pipelines; their latest mesh changes are awaiting Windows CI, and neither path has been runtime-verified on the target hardware. There are no textured city models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
+The current normal 3D prototype transforms simple box geometry into screen-space triangles and submits them through SDL_RenderGeometry. It uses painter-style depth sorting, not a hardware depth buffer. The separate GPU test path now includes triangle and indexed-mesh pipelines; the indexed-mesh code is Windows CI compile-verified (run 51591382329), and neither path has been runtime-verified on the target hardware. There are no textured city models, physically based lighting, character, collision, or real map data yet. This is a stepping stone, not the final renderer.
 
 ## Verification
 
-Latest Windows CI run for commit cd407576bc2854419c34a6ecf624129d32d12ce9 succeeded:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51578896844
+Latest relevant Windows CI run for commit 7b4daa3c2c152ff2fdb7e35ff6a1bda20f4a46d1 succeeded:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51591382329
 
-The run completed both the Windows build and the CTest step successfully, including the glTF geometry regression test. This confirms the tested code path in the configured Windows CI environment. It does not yet confirm GPU runtime behavior on the target laptop or Linux compatibility.
+The run completed the Windows build and CTest successfully, including DXC compilation of the mesh shaders and the glTF geometry regression test. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
 
 ## Overall game status
 
