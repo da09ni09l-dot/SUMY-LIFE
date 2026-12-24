@@ -108,13 +108,12 @@ bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFo
         return false;
     }
 
-    char* basePath = SDL_GetBasePath();
+    const char* basePath = SDL_GetBasePath();
     if (basePath == nullptr) {
         lastError_ = SDL_GetError();
         return false;
     }
     const std::string shaderDirectory = std::string(basePath) + "shaders/";
-    SDL_free(basePath);
     const std::string vertexPath = shaderDirectory + "triangle.vert." + extension;
     const std::string fragmentPath = shaderDirectory + "triangle.frag." + extension;
 
