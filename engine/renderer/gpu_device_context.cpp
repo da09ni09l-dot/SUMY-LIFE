@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL_filesystem.h>
 
+#include <cstring>
+#include <limits>
 #include <string>
 
 namespace sumy {
@@ -59,8 +61,21 @@ void GpuDeviceContext::shutdown() noexcept {
     if (trianglePipeline_ != nullptr) {
         SDL_ReleaseGPUGraphicsPipeline(device_, trianglePipeline_);
         trianglePipeline_ = nullptr;
-        pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     }
+    if (meshPipeline_ != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(device_, meshPipeline_);
+        meshPipeline_ = nullptr;
+    }
+    if (meshVertexBuffer_ != nullptr) {
+        SDL_ReleaseGPUBuffer(device_, meshVertexBuffer_);
+        meshVertexBuffer_ = nullptr;
+    }
+    if (meshIndexBuffer_ != nullptr) {
+        SDL_ReleaseGPUBuffer(device_, meshIndexBuffer_);
+        meshIndexBuffer_ = nullptr;
+    }
+    meshIndexCount_ = 0;
+    pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     if (depthTexture_ != nullptr) {
         SDL_ReleaseGPUTexture(device_, depthTexture_);
         depthTexture_ = nullptr;
@@ -81,7 +96,11 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
 }
 
 bool GpuDeviceContext::renderTriangleFrame(const float red, const float green, const float blue) {
-    return renderFrame(red, green, blue, true);
+    return renderFrame(red, green, blue, true, false);
+}
+
+bool GpuDeviceContext::renderMeshFrame(const float red, const float green, const float blue) {
+    return renderFrame(red, green, blue, false, true);
 }
 
 bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFormat) {
