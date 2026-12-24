@@ -25,9 +25,10 @@ add_executable(sumy_life
     engine/renderer/scene_renderer.cpp
     engine/renderer/software_scene_backend.cpp
     engine/renderer/gpu_device_context.cpp
+    engine/assets/gltf_asset_loader.cpp
 )
 
-target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 target_link_libraries(sumy_life PRIVATE SDL3::SDL3-static)
 
 if(MSVC)
@@ -39,6 +40,19 @@ endif()
 message(STATUS "Configuring SUMY-LIFE ${PROJECT_VERSION}")
 message(STATUS "C++ standard: C++20")
 message(STATUS "SDL3: release-3.2.10")
+
+
+# cgltf is a small, single-header glTF 2.0 parser used by the world asset pipeline.
+FetchContent_Declare(
+    cgltf
+    GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+    GIT_TAG v1.15
+    GIT_SHALLOW TRUE
+)
+FetchContent_GetProperties(cgltf)
+if(NOT cgltf_POPULATED)
+    FetchContent_Populate(cgltf)
+endif()
 
 # Compile the first GPU shaders for the SDL GPU backends when DXC is available.
 # The software renderer remains buildable without a shader compiler.
