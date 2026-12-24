@@ -10,13 +10,13 @@ SUMY-LIFE is an open-world life simulator set in Sumy, Ukraine. It is being buil
 - Build system: CMake 3.20+
 - Window/input: SDL3
 - Current renderer: CPU-side camera projection and triangle depth sorting, submitted to SDL_RenderGeometry
-- Planned renderer evolution: GPU-backed 3D pipeline with depth buffer, materials, textures and level of detail
+- Next renderer milestone: SDL3 GPU API with a depth buffer, shaders, materials and explicit GPU resource lifetime
 - Physics: isolated behind an engine interface so implementation can change
 - World data: external JSON and glTF assets
 - World streaming: load nearby city sectors and release distant sectors
 - Currency: Ukrainian hryvnia (UAH, ₴)
 
-Third-party libraries are pinned to known versions. SDL3 is fetched by CMake at the pinned release tag. The current renderer is intentionally a small stepping stone; it is not the final graphics architecture.
+Third-party libraries are pinned to known versions. SDL3 is fetched by CMake at the pinned release tag. The current renderer is intentionally a small stepping stone; it is not the final graphics architecture. The GPU backend will be introduced incrementally and validated in CI before replacing the fallback.
 
 ## Planned engine modules
 
@@ -52,4 +52,4 @@ The prototype builds simple box geometry, projects it through a movable camera, 
 
 ## Current status
 
-The repository contains the C++ application bootstrap, SDL3 platform layer, a basic 3D street-scene prototype, and project documentation. Character control, vehicles, a real city map, interiors, and life simulation remain future milestones.
+The repository contains the C++ application bootstrap, SDL3 platform layer, a basic 3D street-scene prototype, and project documentation. The first Windows CI build has passed. Character control, vehicles, a real city map, interiors, and life simulation remain future milestones.
