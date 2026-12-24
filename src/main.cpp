@@ -1,6 +1,15 @@
 #include "engine/application.hpp"
 
-int main() {
+#include <string_view>
+
+int main(const int argc, char* argv[]) {
+    bool gpuClearTest = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string_view{argv[i]} == "--gpu-clear-test") {
+            gpuClearTest = true;
+        }
+    }
+
     sumy::Application game{"SUMY-LIFE"};
-    return game.run();
+    return game.run(gpuClearTest);
 }
