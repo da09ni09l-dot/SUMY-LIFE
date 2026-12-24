@@ -4,23 +4,23 @@ Open-world life simulator set in Sumy, Ukraine, powered by a custom C++ game eng
 
 ## Current status
 
-**Early engine bootstrap — not yet a playable game.** The repository contains a minimal C++20 application entry point, CMake build configuration, an initial world configuration and development documentation.
+**Early engine prototype — not yet a playable 3D game.** The repository contains a C++20 application, an SDL3 window and event loop, a simple 2D placeholder street scene, an FPS counter in the window title, and an initial Sumy world configuration.
 
 ## Build
 
-Requirements: CMake 3.20+ and a C++20 compiler.
+Requirements: CMake 3.20+, Git, and a C++20 compiler. CMake downloads the pinned SDL3 source dependency during configuration.
 
 ```bash
 cmake -S . -B build
 cmake --build build --config Release
 ```
 
-Run the resulting `sumy_life` executable from the build output directory.
+Run the resulting `sumy_life` executable from the build output directory. Press Escape to close the prototype window.
 
 ## Repository layout
 
 - `src/` — application entry point
-- `engine/` — custom engine code
+- `engine/` — custom engine code and renderer
 - `config/` — world and game configuration
 - `docs/ARCHITECTURE.md` — technical direction
 - `docs/ROADMAP.md` — staged development plan
