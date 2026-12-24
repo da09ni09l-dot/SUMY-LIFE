@@ -43,18 +43,122 @@ bool GpuDeviceContext::initialize(SDL_Window* window, const bool debugMode,
 void GpuDeviceContext::shutdown() noexcept {
     if (device_ == nullptr) {
         window_ = nullptr;
+        depthTexture_ = nullptr;
+        depthWidth_ = 0;
+        depthHeight_ = 0;
         return;
     }
 
     // Ensure no submitted work still references resources before releasing
     // the window's swapchain and destroying the device.
     SDL_WaitForGPUIdle(device_);
+    if (depthTexture_ != nullptr) {
+        SDL_ReleaseGPUTexture(device_, depthTexture_);
+        depthTexture_ = nullptr;
+        depthWidth_ = 0;
+        depthHeight_ = 0;
+    }
     if (window_ != nullptr) {
         SDL_ReleaseWindowFromGPUDevice(device_, window_);
     }
     SDL_DestroyGPUDevice(device_);
     device_ = nullptr;
     window_ = nullptr;
+}
+
+
+bool GpuDeviceContext::renderClearFrame(const float red, const float green, const float blue) {
+    if (!isInitialized()) {
+        lastError_ = "GPU device context is not initialized";
+        return false;
+    }
+
+    SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(device_);
+    if (commandBuffer == nullptr) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+
+    SDL_GPUTexture* swapchainTexture = nullptr;
+    Uint32 width = 0;
+    Uint32 height = 0;
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(
+            commandBuffer, window_, &swapchainTexture, &width, &height)) {
+        lastError_ = SDL_GetError();
+        SDL_CancelGPUCommandBuffer(commandBuffer);
+        return false;
+    }
+
+    // A minimized or otherwise non-drawable window may have no swapchain image.
+    if (swapchainTexture == nullptr || width == 0 || height == 0) {
+        SDL_CancelGPUCommandBuffer(commandBuffer);
+        return true;
+    }
+
+    if (depthTexture_ == nullptr || depthWidth_ != width || depthHeight_ != height) {
+        const SDL_GPUTextureCreateInfo depthInfo{
+            SDL_GPU_TEXTURETYPE_2D,
+            SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+            SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+            width,
+            height,
+            1,
+            1,
+            SDL_GPU_SAMPLECOUNT_1,
+            0
+        };
+        SDL_GPUTexture* replacement = SDL_CreateGPUTexture(device_, &depthInfo);
+        if (replacement == nullptr) {
+            lastError_ = SDL_GetError();
+            SDL_CancelGPUCommandBuffer(commandBuffer);
+            return false;
+        }
+
+        // The previous depth image may still be referenced by earlier frames.
+        if (!SDL_WaitForGPUIdle(device_)) {
+            lastError_ = SDL_GetError();
+            SDL_ReleaseGPUTexture(device_, replacement);
+            SDL_CancelGPUCommandBuffer(commandBuffer);
+            return false;
+        }
+        if (depthTexture_ != nullptr) {
+            SDL_ReleaseGPUTexture(device_, depthTexture_);
+        }
+        depthTexture_ = replacement;
+        depthWidth_ = width;
+        depthHeight_ = height;
+    }
+
+    SDL_GPUColorTargetInfo colorTarget{};
+    colorTarget.texture = swapchainTexture;
+    colorTarget.clear_color = {red, green, blue, 1.0F};
+    colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
+    colorTarget.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPUDepthStencilTargetInfo depthTarget{};
+    depthTarget.texture = depthTexture_;
+    depthTarget.clear_depth = 1.0F;
+    depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
+    depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depthTarget.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+    depthTarget.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+
+    SDL_GPURenderPass* renderPass =
+        SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, &depthTarget);
+    if (renderPass == nullptr) {
+        lastError_ = SDL_GetError();
+        SDL_CancelGPUCommandBuffer(commandBuffer);
+        return false;
+    }
+
+    SDL_EndGPURenderPass(renderPass);
+    if (!SDL_SubmitGPUCommandBuffer(commandBuffer)) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+
+    lastError_.clear();
+    return true;
 }
 
 bool GpuDeviceContext::isInitialized() const noexcept {
