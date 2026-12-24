@@ -7,7 +7,7 @@ namespace sumy {
 class Application final {
 public:
     explicit Application(std::string_view title);
-    int run();
+    int run(bool gpuClearTest = false);
 
 private:
     std::string_view title_;
