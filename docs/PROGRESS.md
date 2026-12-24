@@ -39,7 +39,7 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 **CPU-side geometry extraction: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The Windows CI workflow now runs CTest after building; the glTF geometry regression test passed in run 51578896844.
 
-The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, and indexed draw submission. A new `--gpu-mesh-test` diagnostic uploads and draws a small synthetic indexed triangle. The Windows CI build and CTest passed in run 51591382329. Runtime validation on a physical GPU is still pending. Loading arbitrary glTF files into the scene, model transforms/camera matrices, materials/textures, and integration into the regular city scene remain future work. The normal game launch still uses the software-projected box prototype.
+The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, and indexed draw submission. `--gpu-mesh-test` uploads a synthetic indexed triangle. The new `--gpu-model-test <path-to-file.gltf>` loads glTF triangle geometry through the CPU loader, normalizes its bounds into the diagnostic clip-space view, uploads it, and submits indexed drawing. This is a geometry smoke-test only: glTF node transforms, scene hierarchy, camera matrices, materials/textures, and regular city-scene integration remain future work. Windows CI build and CTest passed for the model diagnostic in run 51592151605. Runtime validation on a physical GPU is still pending. The normal game launch still uses the software-projected box prototype.
 
 ## Current prototype controls
 
@@ -64,10 +64,10 @@ The current normal 3D prototype transforms simple box geometry into screen-space
 
 ## Verification
 
-Latest relevant Windows CI run for commit 7b4daa3c2c152ff2fdb7e35ff6a1bda20f4a46d1 succeeded:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51591382329
+Latest relevant Windows CI run for the glTF model diagnostic commit 77f5466c42ff9c4756d5a7da2c7806c739119243 succeeded:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51592151605
 
-The run completed the Windows build and CTest successfully, including DXC compilation of the mesh shaders and the glTF geometry regression test. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
+The run completed the Windows build and CTest successfully, including DXC shader compilation and the glTF geometry regression test. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
 
 ## Overall game status
 
