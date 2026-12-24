@@ -9,7 +9,7 @@ namespace {
 
 const std::string fixture = R"GLTF({
   "asset": {"version": "2.0", "generator": "SUMY-LIFE test"},
-  "buffers": [{"uri": "data:application/octet-stream;base64,AAAAvwAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAD8AAIA/AAABAAIA", "byteLength": 102}],
+  "buffers": [{"uri": "data:application/octet-stream;base64,AAAAvwAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAgD8AAAAA8wQ1P/MENT8AAAAA8wQ1P/MENT8AAAAA8wQ1P/MENT8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAD8AAIA/AAABAAIA", "byteLength": 102}],
   "bufferViews": [
     {"buffer": 0, "byteOffset": 0, "byteLength": 36},
     {"buffer": 0, "byteOffset": 36, "byteLength": 36},
@@ -22,7 +22,7 @@ const std::string fixture = R"GLTF({
     {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"},
     {"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"}
   ],
-  "nodes": [{"translation": [2, 0, 0], "children": [1]}, {"translation": [0, 3, 0], "mesh": 0}],
+  "nodes": [{"translation": [2, 0, 0], "children": [1]}, {"translation": [0, 3, 0], "scale": [2, 1, 1], "mesh": 0}],
   "scenes": [{"nodes": [0]}],
   "scene": 0,
   "meshes": [{"primitives": [{
@@ -64,7 +64,11 @@ int main() {
         mesh.vertices[0].position[1] < 2.99F || mesh.vertices[0].position[1] > 3.01F ||
         mesh.vertices[1].position[0] < 2.49F ||
         mesh.vertices[2].texcoord[1] < 0.99F ||
-        mesh.vertices[0].normal[2] < 0.99F) {
+        mesh.vertices[0].normal[0] < 0.446F ||
+        mesh.vertices[0].normal[0] > 0.448F ||
+        mesh.vertices[0].normal[1] < 0.893F ||
+        mesh.vertices[0].normal[1] > 0.895F ||
+        std::abs(mesh.vertices[0].normal[2]) > 0.001F) {
         std::cerr << "Loaded glTF geometry did not match the fixture expectations\n";
         return 3;
     }
