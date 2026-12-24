@@ -4,7 +4,7 @@ Open-world life simulator set in Sumy, Ukraine, powered by a custom C++ game eng
 
 ## Current status
 
-**Early engine prototype — not yet a playable 3D game.** The repository contains a C++20 application, an SDL3 window and event loop, a simple 2D placeholder street scene, an FPS counter in the window title, and an initial Sumy world configuration.
+**Early 3D engine prototype — not yet a playable game.** The repository contains a C++20 application, an SDL3 window and event loop, a software-projected 3D street scene, keyboard camera movement, an FPS counter, and an initial Sumy world configuration.
 
 ## Build
 
@@ -15,7 +15,7 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-Run the resulting `sumy_life` executable from the build output directory. Press Escape to close the prototype window.
+Run the resulting `sumy_life` executable from the build output directory. Controls: WASD to move, arrow keys or Q/E to look, Space/Left Ctrl to move vertically, Escape to quit.
 
 ## Repository layout
 
@@ -24,6 +24,7 @@ Run the resulting `sumy_life` executable from the build output directory. Press 
 - `config/` — world and game configuration
 - `docs/ARCHITECTURE.md` — technical direction
 - `docs/ROADMAP.md` — staged development plan
+- `docs/PROGRESS.md` — current implementation progress and limitations
 
 ## Design goals
 
@@ -37,4 +38,4 @@ The 8 GB RAM / 720p / 30 FPS values are initial design targets, not measured per
 
 ## Development principles
 
-Features are marked complete only after implementation and a reproducible check. See [the roadmap](docs/ROADMAP.md) and [architecture notes](docs/ARCHITECTURE.md).
+Features are marked complete only after implementation and a reproducible check. See [the roadmap](docs/ROADMAP.md), [progress tracker](docs/PROGRESS.md), and [architecture notes](docs/ARCHITECTURE.md).
