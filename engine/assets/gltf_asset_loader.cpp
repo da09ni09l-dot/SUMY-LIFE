@@ -60,9 +60,9 @@ bool transformVertex(GltfVertex& vertex, const cgltf_float* m) {
     const float det=a*A+b*B+c*C;
     if (std::abs(det)<1.0e-8F || !std::isfinite(det)) return false;
     const float nx=vertex.normal[0], ny=vertex.normal[1], nz=vertex.normal[2], q=1.0F/det;
-    float tx=(A*nx+(c*h-b*i)*ny+(b*f-c*e)*nz)*q;
-    float ty=(B*nx+(a*i-c*g)*ny+(c*d-a*f)*nz)*q;
-    float tz=(C*nx+(b*g-a*h)*ny+(a*e-b*d)*nz)*q;
+    float tx=(A*nx+B*ny+C*nz)*q;
+    float ty=((c*h-b*i)*nx+(a*i-c*g)*ny+(b*g-a*h)*nz)*q;
+    float tz=((b*f-c*e)*nx+(c*d-a*f)*ny+(a*e-b*d)*nz)*q;
     const float len=std::sqrt(tx*tx+ty*ty+tz*tz);
     if (len>1.0e-8F && std::isfinite(len)) { tx/=len; ty/=len; tz/=len; }
     vertex.normal[0]=tx; vertex.normal[1]=ty; vertex.normal[2]=tz;
