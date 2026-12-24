@@ -64,7 +64,7 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
             }
             if (!gpuContext.uploadMesh(testMesh)) {
                 std::cerr << "GPU mesh upload failed: " << gpuContext.lastError()
-                          << "\\nFalling back to the software-projected scene.\\n";
+                          << "\nFalling back to the software-projected scene.\n";
                 gpuContext.shutdown();
                 usingGpu = false;
             }
