@@ -66,6 +66,10 @@ std::vector<Triangle> makeCityScene() {
     addBox(triangles, {-4.0F,0.0F,18.0F}, {0.8F,0.08F,100.0F}, {164,158,143,255});
     addBox(triangles, {4.0F,0.0F,18.0F}, {0.8F,0.08F,100.0F}, {164,158,143,255});
 
+    // Continuous pedestrian sidewalks beside the curbs.
+    addBox(triangles, {-5.25F,0.015F,18.0F}, {1.7F,0.12F,100.0F}, {158,155,145,255});
+    addBox(triangles, {5.25F,0.015F,18.0F}, {1.7F,0.12F,100.0F}, {158,155,145,255});
+
     for (int z = -8; z < 65; z += 8) {
         addBox(triangles, {0.0F,0.012F,static_cast<float>(z)}, {0.16F,0.025F,3.4F}, {224,215,179,255});
     }
@@ -80,6 +84,10 @@ std::vector<Triangle> makeCityScene() {
             : ((i % 3 == 1) ? SDL_Color{145,158,158,255} : SDL_Color{174,157,139,255});
         addBox(triangles, {-7.0F,0.0F,z}, {5.0F,height,6.0F}, facade);
         addBox(triangles, {7.0F,0.0F,z + 4.0F}, {5.0F,height + 1.5F,6.0F}, facade);
+
+        // Recessed-looking dark entrance doors on the street-facing ground floors.
+        addBox(triangles, {-7.0F,0.0F,z + 3.085F}, {0.95F,1.9F,0.09F}, {72,65,57,255});
+        addBox(triangles, {7.0F,0.0F,z + 0.915F}, {0.95F,1.9F,0.09F}, {72,65,57,255});
 
         // Simple window bands on the street-facing walls.
         for (int floor = 1; floor < static_cast<int>(height / 2.0F); ++floor) {
