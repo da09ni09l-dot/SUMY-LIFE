@@ -73,6 +73,25 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         return false;
     }
 
+    // Detect a drawable-size change before acquiring a swapchain image. Waiting
+    // for prior GPU work while a new swapchain image is acquired can stall some
+    // backends, so resize synchronization happens before command-buffer acquire.
+    int drawableWidth = 0;
+    int drawableHeight = 0;
+    SDL_GetWindowSizeInPixels(window_, &drawableWidth, &drawableHeight);
+    if (depthTexture_ != nullptr &&
+        (depthWidth_ != static_cast<Uint32>(drawableWidth) ||
+         depthHeight_ != static_cast<Uint32>(drawableHeight))) {
+        if (!SDL_WaitForGPUIdle(device_)) {
+            lastError_ = SDL_GetError();
+            return false;
+        }
+        SDL_ReleaseGPUTexture(device_, depthTexture_);
+        depthTexture_ = nullptr;
+        depthWidth_ = 0;
+        depthHeight_ = 0;
+    }
+
     SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(device_);
     if (commandBuffer == nullptr) {
         lastError_ = SDL_GetError();
@@ -114,16 +133,7 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
             return false;
         }
 
-        // The previous depth image may still be referenced by earlier frames.
-        if (!SDL_WaitForGPUIdle(device_)) {
-            lastError_ = SDL_GetError();
-            SDL_ReleaseGPUTexture(device_, replacement);
-            SDL_SubmitGPUCommandBuffer(commandBuffer);
-            return false;
-        }
-        if (depthTexture_ != nullptr) {
-            SDL_ReleaseGPUTexture(device_, depthTexture_);
-        }
+        // Any previous depth image was retired before acquiring this frame.
         depthTexture_ = replacement;
         depthWidth_ = width;
         depthHeight_ = height;
