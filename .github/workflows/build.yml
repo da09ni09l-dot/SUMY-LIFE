@@ -13,6 +13,20 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Install DirectX Shader Compiler
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/DirectXShaderCompiler/releases/latest"
+          $asset = $release.assets | Where-Object { $_.name -like "dxc_*_*.zip" } | Select-Object -First 1
+          if ($null -eq $asset) { throw "Could not find the DXC Windows release archive." }
+          $archive = Join-Path $env:RUNNER_TEMP "dxc.zip"
+          $installDir = Join-Path $env:RUNNER_TEMP "dxc"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $installDir -Force
+          $dxc = Get-ChildItem -Path $installDir -Filter "dxc.exe" -Recurse | Select-Object -First 1
+          if ($null -eq $dxc) { throw "dxc.exe was not found in the downloaded archive." }
+          Add-Content -Path $env:GITHUB_PATH -Value $dxc.Directory.FullName
+          Write-Host "Using DXC at $($dxc.FullName)"
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
