@@ -105,6 +105,12 @@ std::vector<Triangle> makeCityScene() {
 
 } // namespace
 
+void SceneRenderer::look(const float deltaX, const float deltaY) {
+    constexpr float sensitivity = 0.0025F;
+    yaw_ += deltaX * sensitivity;
+    pitch_ = std::clamp(pitch_ - deltaY * sensitivity, -0.45F, 0.35F);
+}
+
 void SceneRenderer::update(const float deltaSeconds, const bool* keys) {
     if (keys == nullptr) return;
     const float moveSpeed = 7.0F * std::clamp(deltaSeconds, 0.0F, 0.05F);
