@@ -70,6 +70,14 @@ std::vector<Triangle> makeCityScene() {
     addBox(triangles, {-5.25F,0.015F,18.0F}, {1.7F,0.12F,100.0F}, {158,155,145,255});
     addBox(triangles, {5.25F,0.015F,18.0F}, {1.7F,0.12F,100.0F}, {158,155,145,255});
 
+    // A small cross street creates the first simple four-way junction.
+    addBox(triangles, {0.0F,-0.005F,-3.0F}, {70.0F,0.035F,7.4F}, {57,62,66,255});
+    addBox(triangles, {0.0F,0.0F,-7.0F}, {70.0F,0.08F,0.8F}, {164,158,143,255});
+    addBox(triangles, {0.0F,0.0F,1.0F}, {70.0F,0.08F,0.8F}, {164,158,143,255});
+    for (int x = -32; x < 35; x += 8) {
+        addBox(triangles, {static_cast<float>(x),0.012F,-3.0F}, {3.4F,0.025F,0.16F}, {224,215,179,255});
+    }
+
     for (int z = -8; z < 65; z += 8) {
         addBox(triangles, {0.0F,0.012F,static_cast<float>(z)}, {0.16F,0.025F,3.4F}, {224,215,179,255});
     }
