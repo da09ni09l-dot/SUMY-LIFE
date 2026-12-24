@@ -18,7 +18,7 @@ Milestones are complete only after code and a reproducible check exist in the re
 - [x] Keyboard movement and look controls
 - [x] Software-projected 3D renderer prototype
 - [x] 3D ground, street, apartment blocks and test scene
-- [ ] Mouse-look controls
+- [x] Mouse-look controls
 - [ ] Verify build through CI and fix platform issues
 
 ## Milestone 2 — World pipeline
