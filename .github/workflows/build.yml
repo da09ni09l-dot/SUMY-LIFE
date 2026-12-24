@@ -23,8 +23,12 @@ jobs:
           $installDir = Join-Path $env:RUNNER_TEMP "dxc"
           Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
           Expand-Archive -Path $archive -DestinationPath $installDir -Force
-          $dxc = Get-ChildItem -Path $installDir -Filter "dxc.exe" -Recurse | Where-Object { $_.FullName -match "[\\/]x64[\\/]dxc\\.exe$" } | Select-Object -First 1
-          if ($null -eq $dxc) { throw "The x64 dxc.exe was not found in the downloaded archive." }
+          $dxcCandidates = @(Get-ChildItem -Path $installDir -Filter "dxc.exe" -Recurse)
+          $dxcCandidates | ForEach-Object { Write-Host "DXC candidate: $($_.FullName)" }
+          $dxc = $dxcCandidates | Where-Object {
+            $_.FullName -match "(?i)(x64|x86_64|amd64)" -and $_.FullName -notmatch "(?i)arm64"
+          } | Select-Object -First 1
+          if ($null -eq $dxc) { throw "An x64 DXC executable was not found in the downloaded archive." }
           Add-Content -Path $env:GITHUB_PATH -Value $dxc.Directory.FullName
           Write-Host "Using DXC at $($dxc.FullName)"
       - name: Configure
