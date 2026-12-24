@@ -36,7 +36,8 @@ Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode wi
 
 ## Milestone 3 — World pipeline
 - [ ] glTF model loading
-  - [x] Parse and validate glTF 2.0 assets and extract triangle geometry to CPU arrays (Windows CI compile-verified)
+  - [x] Parse and validate glTF 2.0 assets and extract triangle geometry to CPU arrays (Windows CI build-verified)
+  - [x] Add automated glTF geometry regression test and run it through Windows CI/CTest
   - [ ] Upload vertex/index buffers to GPU and render loaded meshes in the scene
 - [ ] Terrain and road data pipeline
 - [ ] City-sector streaming
