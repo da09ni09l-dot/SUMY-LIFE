@@ -22,6 +22,9 @@ const std::string fixture = R"GLTF({
     {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"},
     {"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"}
   ],
+  "nodes": [{"translation": [2, 0, 0], "children": [1]}, {"translation": [0, 3, 0], "mesh": 0}],
+  "scenes": [{"nodes": [0]}],
+  "scene": 0,
   "meshes": [{"primitives": [{
     "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
     "indices": 3
@@ -57,7 +60,9 @@ int main() {
 
     if (mesh.vertices.size() != 3 || mesh.indices.size() != 3 ||
         mesh.indices[0] != 0 || mesh.indices[1] != 1 || mesh.indices[2] != 2 ||
-        mesh.vertices[1].position[0] < 0.49F ||
+        mesh.vertices[0].position[0] < 1.49F || mesh.vertices[0].position[0] > 1.51F ||
+        mesh.vertices[0].position[1] < 2.99F || mesh.vertices[0].position[1] > 3.01F ||
+        mesh.vertices[1].position[0] < 2.99F ||
         mesh.vertices[2].texcoord[1] < 0.99F ||
         mesh.vertices[0].normal[2] < 0.99F) {
         std::cerr << "Loaded glTF geometry did not match the fixture expectations\n";
