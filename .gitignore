@@ -1,0 +1,23 @@
+# Build output
+/build/
+/cmake-build-*/
+/out/
+/bin/
+/obj/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Generated data
+*.log
+*.tmp
+/cache/
+/saves/
+
+# OS files
+.DS_Store
+Thumbs.db
