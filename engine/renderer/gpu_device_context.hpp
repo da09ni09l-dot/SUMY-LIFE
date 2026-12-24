@@ -6,6 +6,7 @@
 #include "engine/assets/gltf_asset_loader.hpp"
 
 #include <string>
+#include <vector>
 
 namespace sumy {
 
@@ -28,7 +29,9 @@ public:
     bool renderClearFrame(float red, float green, float blue);
     bool renderTriangleFrame(float red, float green, float blue);
     bool uploadMesh(const GltfMeshData& mesh);
+    bool uploadScene(const GltfSceneData& scene);
     bool renderMeshFrame(float red, float green, float blue, float aspectRatio);
+    bool renderSceneFrame(float red, float green, float blue, float aspectRatio);
 
     [[nodiscard]] bool isInitialized() const noexcept;
     [[nodiscard]] const char* driverName() const noexcept;
@@ -49,6 +52,9 @@ private:
     SDL_GPUBuffer* meshVertexBuffer_{nullptr};
     SDL_GPUBuffer* meshIndexBuffer_{nullptr};
     Uint32 meshIndexCount_{0};
+    struct MeshRange { Uint32 firstIndex; Uint32 indexCount; Sint32 vertexOffset; };
+    std::vector<MeshRange> sceneMeshRanges_;
+    std::vector<GltfMeshInstance> sceneInstances_;
     SDL_GPUTextureFormat pipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
     SDL_GPUTextureFormat meshPipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
     Uint32 depthWidth_{0};
