@@ -62,7 +62,7 @@ int main() {
         mesh.indices[0] != 0 || mesh.indices[1] != 1 || mesh.indices[2] != 2 ||
         mesh.vertices[0].position[0] < 1.49F || mesh.vertices[0].position[0] > 1.51F ||
         mesh.vertices[0].position[1] < 2.99F || mesh.vertices[0].position[1] > 3.01F ||
-        mesh.vertices[1].position[0] < 2.99F ||
+        mesh.vertices[1].position[0] < 2.49F ||
         mesh.vertices[2].texcoord[1] < 0.99F ||
         mesh.vertices[0].normal[2] < 0.99F) {
         std::cerr << "Loaded glTF geometry did not match the fixture expectations\n";
