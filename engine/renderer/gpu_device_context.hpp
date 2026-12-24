@@ -21,6 +21,10 @@ public:
                     const char* preferredDriver = nullptr);
     void shutdown() noexcept;
 
+    // Clears the acquired swapchain image and a matching depth target through a GPU render pass.
+    // Returns false on an SDL GPU error; a minimized window is treated as a skipped frame.
+    bool renderClearFrame(float red, float green, float blue);
+
     [[nodiscard]] bool isInitialized() const noexcept;
     [[nodiscard]] const char* driverName() const noexcept;
     [[nodiscard]] SDL_GPUShaderFormat supportedShaderFormats() const noexcept;
@@ -29,6 +33,9 @@ public:
 private:
     SDL_GPUDevice* device_{nullptr};
     SDL_Window* window_{nullptr};
+    SDL_GPUTexture* depthTexture_{nullptr};
+    Uint32 depthWidth_{0};
+    Uint32 depthHeight_{0};
     std::string lastError_;
 };
 
