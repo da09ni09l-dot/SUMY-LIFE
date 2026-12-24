@@ -358,6 +358,7 @@ bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat
     vi.entrypoint = "main";
     vi.format = format;
     vi.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    vi.num_uniform_buffers = 1;
     SDL_GPUShaderCreateInfo fi{};
     fi.code_size = fragmentSize;
     fi.code = static_cast<const Uint8*>(fragmentBytes);
@@ -530,6 +531,16 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
     }
     if (drawMesh) {
+        // SDL GPU vertex uniform slot 0 carries the model-view-projection matrix.
+        // Start with identity; the scene camera will supply the real matrix next.
+        constexpr float identityTransform[16] = {
+            1.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 1.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F
+        };
+        SDL_PushGPUVertexUniformData(commandBuffer, 0, identityTransform,
+                                     static_cast<Uint32>(sizeof(identityTransform)));
         SDL_BindGPUGraphicsPipeline(renderPass, meshPipeline_);
         const SDL_GPUBufferBinding vertexBinding{meshVertexBuffer_, 0};
         const SDL_GPUBufferBinding indexBinding{meshIndexBuffer_, 0};
