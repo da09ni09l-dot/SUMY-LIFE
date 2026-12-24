@@ -110,7 +110,7 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         SDL_GPUTexture* replacement = SDL_CreateGPUTexture(device_, &depthInfo);
         if (replacement == nullptr) {
             lastError_ = SDL_GetError();
-            SDL_CancelGPUCommandBuffer(commandBuffer);
+            SDL_SubmitGPUCommandBuffer(commandBuffer);
             return false;
         }
 
@@ -118,7 +118,7 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         if (!SDL_WaitForGPUIdle(device_)) {
             lastError_ = SDL_GetError();
             SDL_ReleaseGPUTexture(device_, replacement);
-            SDL_CancelGPUCommandBuffer(commandBuffer);
+            SDL_SubmitGPUCommandBuffer(commandBuffer);
             return false;
         }
         if (depthTexture_ != nullptr) {
@@ -147,7 +147,7 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, &depthTarget);
     if (renderPass == nullptr) {
         lastError_ = SDL_GetError();
-        SDL_CancelGPUCommandBuffer(commandBuffer);
+        SDL_SubmitGPUCommandBuffer(commandBuffer);
         return false;
     }
 
