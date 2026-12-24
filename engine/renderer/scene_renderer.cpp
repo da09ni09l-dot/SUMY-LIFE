@@ -189,7 +189,13 @@ void SceneRenderer::render(SDL_Renderer* renderer, const int width, const int he
     for (const auto& triangle : visible) {
         const int first = static_cast<int>(vertices.size());
         for (const auto& point : triangle.points) {
-            vertices.push_back({point, triangle.color, {0.0F,0.0F}});
+            const SDL_FColor vertexColor{
+                static_cast<float>(triangle.color.r) / 255.0F,
+                static_cast<float>(triangle.color.g) / 255.0F,
+                static_cast<float>(triangle.color.b) / 255.0F,
+                static_cast<float>(triangle.color.a) / 255.0F
+            };
+            vertices.push_back(SDL_Vertex{point, vertexColor, {0.0F, 0.0F}});
         }
         indices.push_back(first);
         indices.push_back(first + 1);
