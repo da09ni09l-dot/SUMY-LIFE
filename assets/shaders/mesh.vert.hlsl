@@ -1,6 +1,6 @@
 cbuffer TransformUniform : register(b0, space1)
 {
-    float4x4 modelViewProjection : packoffset(c0);
+    row_major float4x4 modelViewProjection : packoffset(c0);
 };
 
 struct VertexInput
