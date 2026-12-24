@@ -31,7 +31,7 @@ int main() {
     {
         std::ofstream output(path, std::ios::binary);
         if (!output || !(output << document)) {
-            std::cerr << "Failed to write temporary glTF fixture\\n";
+            std::cerr << "Failed to write temporary glTF fixture\n";
             return 1;
         }
     }
@@ -40,7 +40,7 @@ int main() {
     sumy::GltfMeshData mesh;
     std::string error;
     if (!loader.loadGeometry(path, mesh, error)) {
-        std::cerr << "glTF geometry load failed: " << error << '\\n';
+        std::cerr << "glTF geometry load failed: " << error << '\n';
         std::filesystem::remove(path);
         return 2;
     }
@@ -51,10 +51,10 @@ int main() {
         mesh.vertices[1].position[0] < 0.49F ||
         mesh.vertices[2].texcoord[1] < 0.99F ||
         mesh.vertices[0].normal[2] < 0.99F) {
-        std::cerr << "Loaded glTF geometry did not match the fixture expectations\\n";
+        std::cerr << "Loaded glTF geometry did not match the fixture expectations\n";
         return 3;
     }
 
-    std::cout << "glTF geometry loader test passed: 3 vertices, 3 indices, normals and UVs\\n";
+    std::cout << "glTF geometry loader test passed: 3 vertices, 3 indices, normals and UVs\n";
     return 0;
 }
