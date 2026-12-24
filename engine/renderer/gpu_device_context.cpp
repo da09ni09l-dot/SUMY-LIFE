@@ -205,8 +205,63 @@ bool GpuDeviceContext::uploadMesh(const GltfMeshData& mesh) {
     meshVertexBuffer_ = vb;
     meshIndexBuffer_ = ib;
     meshIndexCount_ = static_cast<Uint32>(mesh.indices.size());
+    sceneMeshRanges_.clear();
+    sceneInstances_.clear();
     lastError_.clear();
     return true;
+}
+
+bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
+    if (scene.meshes.empty() || scene.instances.empty()) {
+        lastError_ = "GPU scene must contain mesh geometry and at least one instance";
+        return false;
+    }
+
+    GltfMeshData combined;
+    std::vector<MeshRange> ranges;
+    ranges.reserve(scene.meshes.size());
+    for (const GltfMeshData& mesh : scene.meshes) {
+        if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0 ||
+            combined.vertices.size() > static_cast<size_t>(std::numeric_limits<Sint32>::max()) ||
+            combined.indices.size() > std::numeric_limits<Uint32>::max() ||
+            mesh.vertices.size() > static_cast<size_t>(std::numeric_limits<Sint32>::max()) - combined.vertices.size() ||
+            mesh.indices.size() > std::numeric_limits<Uint32>::max() - combined.indices.size()) {
+            lastError_ = "GPU scene contains empty, incomplete, or oversized mesh geometry";
+            return false;
+        }
+        const Uint32 firstIndex = static_cast<Uint32>(combined.indices.size());
+        const Sint32 vertexOffset = static_cast<Sint32>(combined.vertices.size());
+        for (const std::uint32_t index : mesh.indices) {
+            if (index >= mesh.vertices.size()) {
+                lastError_ = "GPU scene mesh index is outside its vertex array";
+                return false;
+            }
+            combined.indices.push_back(index);
+        }
+        combined.vertices.insert(combined.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
+        ranges.push_back({firstIndex, static_cast<Uint32>(mesh.indices.size()), vertexOffset});
+    }
+
+    for (const GltfMeshInstance& instance : scene.instances) {
+        if (instance.meshIndex >= ranges.size()) {
+            lastError_ = "GPU scene instance references a missing mesh";
+            return false;
+        }
+    }
+    if (!uploadMesh(combined)) return false;
+    sceneMeshRanges_ = std::move(ranges);
+    sceneInstances_ = scene.instances;
+    lastError_.clear();
+    return true;
+}
+
+bool GpuDeviceContext::renderSceneFrame(const float red, const float green, const float blue,
+                                        const float aspectRatio) {
+    if (sceneInstances_.empty()) {
+        lastError_ = "No GPU scene instances have been uploaded";
+        return false;
+    }
+    return renderFrame(red, green, blue, false, true, aspectRatio);
 }
 
 bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFormat) {
@@ -534,7 +589,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
     }
     if (drawMesh) {
         // Diagnostic perspective camera: right-handed, Y-up, looking down -Z.
-        // The matrix is row-major to match the shader's explicit row_major declaration.
+        // glTF node matrices are column-major; the shader uniform is row-major.
         constexpr float nearPlane = 0.1F;
         constexpr float farPlane = 100.0F;
         constexpr float cameraZ = 3.0F;
@@ -543,20 +598,42 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         const float focalLength = 1.0F / std::tan(verticalFovRadians * 0.5F);
         const float depthScale = farPlane / (nearPlane - farPlane);
         const float depthOffset = (farPlane * nearPlane) / (nearPlane - farPlane);
-        const float modelViewProjection[16] = {
+        const float projection[16] = {
             focalLength / safeAspect, 0.0F, 0.0F, 0.0F,
             0.0F, focalLength, 0.0F, 0.0F,
             0.0F, 0.0F, depthScale, depthOffset - depthScale * cameraZ,
             0.0F, 0.0F, -1.0F, cameraZ
         };
-        SDL_PushGPUVertexUniformData(commandBuffer, 0, modelViewProjection,
-                                     static_cast<Uint32>(sizeof(modelViewProjection)));
         SDL_BindGPUGraphicsPipeline(renderPass, meshPipeline_);
         const SDL_GPUBufferBinding vertexBinding{meshVertexBuffer_, 0};
         const SDL_GPUBufferBinding indexBinding{meshIndexBuffer_, 0};
         SDL_BindGPUVertexBuffers(renderPass, 0, &vertexBinding, 1);
         SDL_BindGPUIndexBuffer(renderPass, &indexBinding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-        SDL_DrawGPUIndexedPrimitives(renderPass, meshIndexCount_, 1, 0, 0, 0);
+
+        if (!sceneInstances_.empty()) {
+            for (const GltfMeshInstance& instance : sceneInstances_) {
+                const MeshRange& range = sceneMeshRanges_[instance.meshIndex];
+                float modelViewProjection[16]{};
+                for (int row = 0; row < 4; ++row) {
+                    for (int column = 0; column < 4; ++column) {
+                        float value = 0.0F;
+                        for (int k = 0; k < 4; ++k) {
+                            value += projection[row * 4 + k] *
+                                     instance.worldTransform[column * 4 + k];
+                        }
+                        modelViewProjection[row * 4 + column] = value;
+                    }
+                }
+                SDL_PushGPUVertexUniformData(commandBuffer, 0, modelViewProjection,
+                                             static_cast<Uint32>(sizeof(modelViewProjection)));
+                SDL_DrawGPUIndexedPrimitives(renderPass, range.indexCount, 1,
+                                             range.firstIndex, range.vertexOffset, 0);
+            }
+        } else {
+            SDL_PushGPUVertexUniformData(commandBuffer, 0, projection,
+                                         static_cast<Uint32>(sizeof(projection)));
+            SDL_DrawGPUIndexedPrimitives(renderPass, meshIndexCount_, 1, 0, 0, 0);
+        }
     }
     SDL_EndGPURenderPass(renderPass);
     if (!SDL_SubmitGPUCommandBuffer(commandBuffer)) {
