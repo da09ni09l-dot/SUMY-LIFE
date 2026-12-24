@@ -1,4 +1,5 @@
 #include "engine/application.hpp"
+#include "engine/renderer/gpu_device_context.hpp"
 #include "engine/renderer/software_scene_backend.hpp"
 
 #include <SDL3/SDL.h>
@@ -12,7 +13,7 @@ namespace sumy {
 Application::Application(const std::string_view title)
     : title_(title) {}
 
-int Application::run() {
+int Application::run(const bool gpuClearTest) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return 1;
@@ -25,15 +26,34 @@ int Application::run() {
         return 1;
     }
 
-    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-    if (renderer == nullptr) {
-        std::cerr << "Renderer creation failed: " << SDL_GetError() << '\n';
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return 1;
+    GpuDeviceContext gpuContext;
+    bool usingGpu = false;
+    if (gpuClearTest) {
+        usingGpu = gpuContext.initialize(window);
+        if (usingGpu) {
+            std::cout << "GPU clear-pass test active. This test clears the swapchain and depth target; it does not draw scene geometry yet.\n";
+            if (const char* driver = gpuContext.driverName()) {
+                std::cout << "SDL GPU driver: " << driver << '\n';
+            }
+        } else {
+            std::cerr << "GPU initialization failed: " << gpuContext.lastError()
+                      << "\nFalling back to the software-projected scene.\n";
+        }
     }
 
-    SDL_SetRenderVSync(renderer, 1);
+    SDL_Renderer* renderer = nullptr;
+    if (!usingGpu) {
+        renderer = SDL_CreateRenderer(window, nullptr);
+        if (renderer == nullptr) {
+            std::cerr << "Renderer creation failed: " << SDL_GetError() << '\n';
+            gpuContext.shutdown();
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+        SDL_SetRenderVSync(renderer, 1);
+    }
+
     if (!SDL_SetWindowRelativeMouseMode(window, true)) {
         std::cerr << "Relative mouse mode unavailable: " << SDL_GetError() << '\n';
     }
@@ -66,20 +86,40 @@ int Application::run() {
         int width = 0;
         int height = 0;
         SDL_GetWindowSizeInPixels(window, &width, &height);
-        scene.render(renderer, width, height);
+        if (usingGpu) {
+            if (!gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F)) {
+                std::cerr << "GPU frame failed: " << gpuContext.lastError()
+                          << "\nSwitching to the software-projected scene.\n";
+                gpuContext.shutdown();
+                renderer = SDL_CreateRenderer(window, nullptr);
+                if (renderer == nullptr) {
+                    std::cerr << "Software fallback creation failed: " << SDL_GetError() << '\n';
+                    running = false;
+                } else {
+                    SDL_SetRenderVSync(renderer, 1);
+                    usingGpu = false;
+                }
+            }
+        } else if (renderer != nullptr) {
+            scene.render(renderer, width, height);
+        }
         ++frames;
 
         const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - fpsStart);
         if (elapsed.count() >= 1) {
             const auto fps = frames / static_cast<unsigned int>(elapsed.count());
-            const std::string windowTitle = std::string(title_) + " | 3D city prototype | FPS: " + std::to_string(fps);
+            const std::string mode = usingGpu ? "GPU clear test" : "software 3D scene";
+            const std::string windowTitle = std::string(title_) + " | " + mode + " | FPS: " + std::to_string(fps);
             SDL_SetWindowTitle(window, windowTitle.c_str());
             frames = 0;
             fpsStart = now;
         }
     }
 
-    SDL_DestroyRenderer(renderer);
+    if (renderer != nullptr) {
+        SDL_DestroyRenderer(renderer);
+    }
+    gpuContext.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
