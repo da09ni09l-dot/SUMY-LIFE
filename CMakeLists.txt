@@ -39,3 +39,41 @@ endif()
 message(STATUS "Configuring SUMY-LIFE ${PROJECT_VERSION}")
 message(STATUS "C++ standard: C++20")
 message(STATUS "SDL3: release-3.2.10")
+
+# Compile the first GPU shaders for the SDL GPU backends when DXC is available.
+# The software renderer remains buildable without a shader compiler.
+find_program(DXC_EXECUTABLE NAMES dxc)
+if(DXC_EXECUTABLE)
+    set(SUMY_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    set(SUMY_SHADER_OUTPUTS)
+    foreach(SHADER_STAGE IN ITEMS vert frag)
+        if(SHADER_STAGE STREQUAL "vert")
+            set(SHADER_PROFILE vs_6_0)
+        else()
+            set(SHADER_PROFILE ps_6_0)
+        endif()
+        set(SHADER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/triangle.${SHADER_STAGE}.hlsl")
+        set(DXIL_OUTPUT "${SUMY_SHADER_OUTPUT_DIR}/triangle.${SHADER_STAGE}.dxil")
+        set(SPIRV_OUTPUT "${SUMY_SHADER_OUTPUT_DIR}/triangle.${SHADER_STAGE}.spv")
+        add_custom_command(
+            OUTPUT "${DXIL_OUTPUT}" "${SPIRV_OUTPUT}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${SUMY_SHADER_OUTPUT_DIR}"
+            COMMAND "${DXC_EXECUTABLE}" -E main -T ${SHADER_PROFILE} -Fo "${DXIL_OUTPUT}" "${SHADER_SOURCE}"
+            COMMAND "${DXC_EXECUTABLE}" -spirv -fspv-target-env=vulkan1.0 -E main -T ${SHADER_PROFILE} -Fo "${SPIRV_OUTPUT}" "${SHADER_SOURCE}"
+            DEPENDS "${SHADER_SOURCE}"
+            VERBATIM
+            COMMENT "Compiling ${SHADER_STAGE} shader to DXIL and SPIR-V"
+        )
+        list(APPEND SUMY_SHADER_OUTPUTS "${DXIL_OUTPUT}" "${SPIRV_OUTPUT}")
+    endforeach()
+    add_custom_target(sumy_shaders ALL DEPENDS ${SUMY_SHADER_OUTPUTS})
+    add_dependencies(sumy_life sumy_shaders)
+    add_custom_command(TARGET sumy_life POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${SUMY_SHADER_OUTPUT_DIR}"
+            "$<TARGET_FILE_DIR:sumy_life>/shaders"
+    )
+    message(STATUS "DXC found: GPU shaders will be compiled for Direct3D 12 and Vulkan")
+else()
+    message(STATUS "DXC not found: GPU shader assets will be skipped; software renderer remains available")
+endif()
