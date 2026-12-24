@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -25,12 +26,28 @@ struct GltfMeshData {
     std::vector<std::uint32_t> indices;
 };
 
-// Reads glTF 2.0 triangle geometry into CPU-side vertex/index arrays.
-// GPU upload and scene instancing are handled by subsequent renderer tasks.
+// A scene instance references shared geometry and carries its own glTF world transform.
+// Matrices use glTF's column-major 4x4 layout.
+struct GltfMeshInstance {
+    std::uint32_t meshIndex{};
+    std::array<float, 16> worldTransform{};
+};
+
+struct GltfSceneData {
+    std::vector<GltfMeshData> meshes;
+    std::vector<GltfMeshInstance> instances;
+};
+
+// Reads glTF 2.0 geometry once per source mesh. Scene instances retain transforms
+// separately so repeated nodes do not duplicate CPU vertex/index data.
 class GltfAssetLoader final {
 public:
     bool inspect(const std::filesystem::path& path, GltfAssetInfo& info,
                  std::string& error) const;
+    bool loadScene(const std::filesystem::path& path, GltfSceneData& scene,
+                   std::string& error) const;
+
+    // Compatibility helper: flattens the selected scene into world-space geometry.
     bool loadGeometry(const std::filesystem::path& path, GltfMeshData& mesh,
                       std::string& error) const;
 };
