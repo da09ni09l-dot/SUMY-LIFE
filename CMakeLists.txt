@@ -23,6 +23,7 @@ add_executable(sumy_life
     src/main.cpp
     engine/application.cpp
     engine/renderer/scene_renderer.cpp
+    engine/renderer/software_scene_backend.cpp
     engine/renderer/gpu_device_context.cpp
 )
 
