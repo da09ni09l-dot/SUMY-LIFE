@@ -4,7 +4,7 @@ Updated: 2026-12-24
 
 ## Current milestone: Window and first 3D scene
 
-**Implementation progress: 8/10 tasks (80%).** This is progress within the current foundation milestone, not the percentage of the entire game completed.
+**Implementation progress: 9/10 tasks (90%).** This is progress within the current foundation milestone, not the percentage of the entire game completed.
 
 - [x] SDL3 window creation
 - [x] Main event loop and close handling
@@ -14,15 +14,16 @@ Updated: 2026-12-24
 - [x] Keyboard movement and look controls
 - [x] Software-projected 3D renderer prototype
 - [x] 3D ground, street, apartment blocks and test scene
-- [ ] Mouse-look controls
+- [x] Mouse-look controls
 - [ ] Verify build through CI and fix platform issues
 
 ## Current prototype controls
 
 - W / S: move forward and backward
 - A / D: move sideways
-- Left / Right arrows or Q / E: look left and right
-- Up / Down arrows: look up and down
+- Mouse: look around (relative mouse mode)
+- Left / Right arrows or Q / E: look left and right (keyboard fallback)
+- Up / Down arrows: look up and down (keyboard fallback)
 - Space / Left Ctrl: move camera vertically
 - Escape: quit
 
