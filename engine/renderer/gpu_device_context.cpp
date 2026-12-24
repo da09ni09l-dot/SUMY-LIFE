@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_filesystem.h>
 
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -100,8 +101,9 @@ bool GpuDeviceContext::renderTriangleFrame(const float red, const float green, c
     return renderFrame(red, green, blue, true, false);
 }
 
-bool GpuDeviceContext::renderMeshFrame(const float red, const float green, const float blue) {
-    return renderFrame(red, green, blue, false, true);
+bool GpuDeviceContext::renderMeshFrame(const float red, const float green, const float blue,
+                                       const float aspectRatio) {
+    return renderFrame(red, green, blue, false, true, aspectRatio);
 }
 
 bool GpuDeviceContext::uploadMesh(const GltfMeshData& mesh) {
@@ -420,7 +422,7 @@ bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat
 }
 
 bool GpuDeviceContext::renderFrame(const float red, const float green, const float blue,
-                                   const bool drawTriangle, const bool drawMesh) {
+                                   const bool drawTriangle, const bool drawMesh, const float aspectRatio) {
     if (!isInitialized()) {
         lastError_ = "GPU device context is not initialized";
         return false;
@@ -531,16 +533,24 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
     }
     if (drawMesh) {
-        // SDL GPU vertex uniform slot 0 carries the model-view-projection matrix.
-        // Start with identity; the scene camera will supply the real matrix next.
-        constexpr float identityTransform[16] = {
-            1.0F, 0.0F, 0.0F, 0.0F,
-            0.0F, 1.0F, 0.0F, 0.0F,
-            0.0F, 0.0F, 1.0F, 0.0F,
-            0.0F, 0.0F, 0.0F, 1.0F
+        // Diagnostic perspective camera: right-handed, Y-up, looking down -Z.
+        // The matrix is row-major to match the shader's explicit row_major declaration.
+        constexpr float nearPlane = 0.1F;
+        constexpr float farPlane = 100.0F;
+        constexpr float cameraZ = 3.0F;
+        constexpr float verticalFovRadians = 1.0471975512F;
+        const float safeAspect = aspectRatio > 0.001F ? aspectRatio : (16.0F / 9.0F);
+        const float focalLength = 1.0F / std::tan(verticalFovRadians * 0.5F);
+        const float depthScale = farPlane / (nearPlane - farPlane);
+        const float depthOffset = (farPlane * nearPlane) / (nearPlane - farPlane);
+        const float modelViewProjection[16] = {
+            focalLength / safeAspect, 0.0F, 0.0F, 0.0F,
+            0.0F, focalLength, 0.0F, 0.0F,
+            0.0F, 0.0F, depthScale, depthOffset - depthScale * cameraZ,
+            0.0F, 0.0F, -1.0F, cameraZ
         };
-        SDL_PushGPUVertexUniformData(commandBuffer, 0, identityTransform,
-                                     static_cast<Uint32>(sizeof(identityTransform)));
+        SDL_PushGPUVertexUniformData(commandBuffer, 0, modelViewProjection,
+                                     static_cast<Uint32>(sizeof(modelViewProjection)));
         SDL_BindGPUGraphicsPipeline(renderPass, meshPipeline_);
         const SDL_GPUBufferBinding vertexBinding{meshVertexBuffer_, 0};
         const SDL_GPUBufferBinding indexBinding{meshIndexBuffer_, 0};
