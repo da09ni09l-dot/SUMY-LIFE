@@ -100,7 +100,7 @@ int main() {
     sumy::GltfSceneData scene;
     error.clear();
     if (!loader.loadScene(instancedPath, scene, error)) {
-        std::cerr << "glTF scene load failed: " << error << '\\n';
+        std::cerr << "glTF scene load failed: " << error << '\n';
         std::filesystem::remove(instancedPath);
         return 7;
     }
