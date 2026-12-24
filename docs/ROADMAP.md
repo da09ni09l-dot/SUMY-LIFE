@@ -73,7 +73,7 @@ Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode wi
   - [x] Add glTF geometry smoke-test mode (`--gpu-model-test <path-to-file.gltf>`, CPU loader + GPU indexed draw; Windows CI build-verified)
   - [x] Add GPU vertex-stage model-view-projection uniform binding and perspective projection for the diagnostic model path (Windows CI build and CTest verified)
   - [x] Traverse the selected glTF scene hierarchy and apply accumulated node world transforms to mesh instances (Windows CI regression-tested)
-  - [x] Transform vertex normals with the inverse-transpose world matrix
+  - [x] Transform vertex normals with the inverse-transpose world matrix; regression-tested with non-uniform node scale (Windows CI run 51626414986)
   - [ ] Render loaded meshes in the regular scene with gameplay camera matrices, materials, and textures
 - [ ] Terrain and road data pipeline
 - [ ] City-sector streaming
