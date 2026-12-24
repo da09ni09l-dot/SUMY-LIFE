@@ -76,6 +76,7 @@ void GpuDeviceContext::shutdown() noexcept {
     }
     meshIndexCount_ = 0;
     pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+    meshPipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     if (depthTexture_ != nullptr) {
         SDL_ReleaseGPUTexture(device_, depthTexture_);
         depthTexture_ = nullptr;
@@ -92,7 +93,7 @@ void GpuDeviceContext::shutdown() noexcept {
 
 
 bool GpuDeviceContext::renderClearFrame(const float red, const float green, const float blue) {
-    return renderFrame(red, green, blue, false);
+    return renderFrame(red, green, blue, false, false);
 }
 
 bool GpuDeviceContext::renderTriangleFrame(const float red, const float green, const float blue) {
