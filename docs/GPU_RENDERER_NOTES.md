@@ -29,6 +29,25 @@ Initial Windows targets:
 
 The device should select a backend compatible with the shader formats actually packaged. Backend choice and shader availability must be logged. A fallback path must remain available if device creation or window claiming fails.
 
+## First triangle shader pipeline
+
+The repository now contains a minimal HLSL vertex/fragment pair under
+`assets/shaders/`. CMake detects DXC and compiles each shader to both DXIL
+(Direct3D 12) and SPIR-V (Vulkan). The Windows Actions workflow downloads the
+DXC Windows release before configuring the project, so shader compilation is
+part of CI rather than an undocumented local prerequisite.
+
+When DXC is not installed locally, the software-projected renderer still builds;
+the optional GPU triangle test reports missing shader assets and falls back.
+The dedicated launch argument is `--gpu-triangle-test`. It is an opt-in
+diagnostic path, not yet the game's default renderer.
+
+The first pipeline uses `SV_VertexID` to generate three colored vertices
+without a vertex buffer. It binds a depth-enabled SDL GPU graphics pipeline and
+draws three vertices into the swapchain render pass. This isolates shader
+loading, backend format selection, pipeline creation, depth testing, and draw
+submission before introducing scene meshes.
+
 ## Depth buffer
 
 The depth attachment is a GPU texture created with `SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET`. Its dimensions must track the swapchain pixel dimensions. Recreate it on resize, after ensuring prior GPU work no longer references the old resource. The render pass clears depth at the start of each frame and uses a depth-enabled graphics pipeline for geometry.
