@@ -5,9 +5,9 @@
 #include <iostream>
 #include <string>
 
-int main() {
-    const auto path = std::filesystem::temp_directory_path() / "sumy_gltf_loader_test.gltf";
-    const std::string document = R"GLTF({
+namespace {
+
+const std::string fixture = R"GLTF({
   "asset": {"version": "2.0", "generator": "SUMY-LIFE test"},
   "buffers": [{"uri": "data:application/octet-stream;base64,AAAAvwAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAD8AAIA/AAABAAIA", "byteLength": 102}],
   "bufferViews": [
@@ -28,23 +28,32 @@ int main() {
   }]}]
 })GLTF";
 
-    {
-        std::ofstream output(path, std::ios::binary);
-        if (!output || !(output << document)) {
-            std::cerr << "Failed to write temporary glTF fixture\n";
-            return 1;
-        }
+bool writeFixture(const std::filesystem::path& path, const std::string& document) {
+    std::ofstream output(path, std::ios::binary);
+    return output && static_cast<bool>(output << document);
+}
+
+} // namespace
+
+int main() {
+    const auto directory = std::filesystem::temp_directory_path();
+    const auto validPath = directory / "sumy_gltf_loader_valid_test.gltf";
+    const auto invalidPath = directory / "sumy_gltf_loader_invalid_test.gltf";
+
+    if (!writeFixture(validPath, fixture)) {
+        std::cerr << "Failed to write valid temporary glTF fixture\n";
+        return 1;
     }
 
     sumy::GltfAssetLoader loader;
     sumy::GltfMeshData mesh;
     std::string error;
-    if (!loader.loadGeometry(path, mesh, error)) {
+    if (!loader.loadGeometry(validPath, mesh, error)) {
         std::cerr << "glTF geometry load failed: " << error << '\n';
-        std::filesystem::remove(path);
+        std::filesystem::remove(validPath);
         return 2;
     }
-    std::filesystem::remove(path);
+    std::filesystem::remove(validPath);
 
     if (mesh.vertices.size() != 3 || mesh.indices.size() != 3 ||
         mesh.indices[0] != 0 || mesh.indices[1] != 1 || mesh.indices[2] != 2 ||
@@ -55,6 +64,30 @@ int main() {
         return 3;
     }
 
-    std::cout << "glTF geometry loader test passed: 3 vertices, 3 indices, normals and UVs\n";
+    std::string malformed = fixture;
+    const std::string normalAccessor = R"("bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3")";
+    const auto accessorPosition = malformed.find(normalAccessor);
+    if (accessorPosition == std::string::npos) {
+        std::cerr << "Could not locate NORMAL accessor in test fixture\n";
+        return 4;
+    }
+    malformed.replace(accessorPosition, normalAccessor.size(),
+        R"("bufferView": 1, "componentType": 5126, "count": 2, "type": "VEC3")");
+    if (!writeFixture(invalidPath, malformed)) {
+        std::cerr << "Failed to write malformed temporary glTF fixture\n";
+        return 5;
+    }
+
+    mesh.vertices.resize(1);
+    mesh.indices = {0, 0, 0};
+    error.clear();
+    const bool malformedAccepted = loader.loadGeometry(invalidPath, mesh, error);
+    std::filesystem::remove(invalidPath);
+    if (malformedAccepted || !mesh.vertices.empty() || !mesh.indices.empty() || error.empty()) {
+        std::cerr << "Mismatched glTF NORMAL accessor was not rejected cleanly\n";
+        return 6;
+    }
+
+    std::cout << "glTF geometry tests passed: valid indexed mesh and malformed attribute rejection\n";
     return 0;
 }
