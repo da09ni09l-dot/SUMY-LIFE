@@ -9,6 +9,8 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <limits>
+#include <cmath>
 #include <string>
 
 namespace sumy {
@@ -17,7 +19,7 @@ Application::Application(const std::string_view title)
     : title_(title) {}
 
 int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const bool gpuMeshTest,
-                     const std::string_view gpuModelPath) {
+                     const std::string_view gpuModelPath, const std::string_view gpuScenePath) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return 1;
@@ -33,12 +35,14 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
     GpuDeviceContext gpuContext;
     bool usingGpu = false;
     const bool gpuModelTest = !gpuModelPath.empty();
-    if (gpuClearTest || gpuTriangleTest || gpuMeshTest || gpuModelTest) {
+    const bool gpuSceneTest = !gpuScenePath.empty();
+    if (gpuClearTest || gpuTriangleTest || gpuMeshTest || gpuModelTest || gpuSceneTest) {
         usingGpu = gpuContext.initialize(window);
         if (usingGpu) {
-            const char* mode = gpuModelTest ? "GPU glTF model test active.\n"
+            const char* mode = gpuSceneTest ? "GPU glTF scene test active.\n"
+                : (gpuModelTest ? "GPU glTF model test active.\n"
                 : (gpuMeshTest ? "GPU indexed mesh test active.\n"
-                : (gpuTriangleTest ? "GPU triangle test active.\n" : "GPU clear-pass test active.\n"));
+                : (gpuTriangleTest ? "GPU triangle test active.\n" : "GPU clear-pass test active.\n")));
             std::cout << mode;
             if (const char* driver = gpuContext.driverName()) {
                 std::cout << "SDL GPU driver: " << driver << '\n';
@@ -48,9 +52,55 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
                       << "\nFalling back to the software-projected scene.\n";
         }
 
-        if (usingGpu && (gpuMeshTest || gpuModelTest)) {
+        if (usingGpu && (gpuMeshTest || gpuModelTest || gpuSceneTest)) {
             GltfMeshData mesh;
-            if (gpuModelTest) {
+            GltfSceneData gpuScene;
+            if (gpuSceneTest) {
+                GltfAssetLoader loader;
+                std::string error;
+                if (!loader.loadScene(std::filesystem::path{gpuScenePath}, gpuScene, error)) {
+                    std::cerr << "glTF scene load failed: " << error << '\n';
+                    gpuContext.shutdown();
+                    usingGpu = false;
+                } else {
+                    float minimum[3] = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+                    float maximum[3] = {-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
+                    for (const auto& instance : gpuScene.instances) {
+                        const auto& source = gpuScene.meshes[instance.meshIndex];
+                        const auto& m = instance.worldTransform;
+                        for (const auto& vertex : source.vertices) {
+                            const float x = vertex.position[0], y = vertex.position[1], z = vertex.position[2];
+                            const float p[3] = {m[0]*x + m[4]*y + m[8]*z + m[12],
+                                                m[1]*x + m[5]*y + m[9]*z + m[13],
+                                                m[2]*x + m[6]*y + m[10]*z + m[14]};
+                            for (int axis = 0; axis < 3; ++axis) {
+                                minimum[axis] = std::min(minimum[axis], p[axis]);
+                                maximum[axis] = std::max(maximum[axis], p[axis]);
+                            }
+                        }
+                    }
+                    const float extent = std::max({maximum[0]-minimum[0], maximum[1]-minimum[1], maximum[2]-minimum[2]});
+                    if (!(extent > 0.000001F) || !std::isfinite(extent)) {
+                        std::cerr << "glTF scene has zero or invalid spatial extent\n";
+                        gpuContext.shutdown();
+                        usingGpu = false;
+                    } else {
+                        const float scale = 1.35F / extent;
+                        const float center[3] = {(minimum[0]+maximum[0])*0.5F, (minimum[1]+maximum[1])*0.5F, (minimum[2]+maximum[2])*0.5F};
+                        for (auto& instance : gpuScene.instances) {
+                            auto& m = instance.worldTransform;
+                            for (int column = 0; column < 3; ++column) {
+                                m[column*4+0] *= scale;
+                                m[column*4+1] *= scale;
+                                m[column*4+2] *= scale;
+                            }
+                            for (int axis = 0; axis < 3; ++axis) m[12+axis] = (m[12+axis]-center[axis])*scale;
+                        }
+                        std::cout << "Loaded glTF scene: " << gpuScene.meshes.size() << " unique meshes, "
+                                  << gpuScene.instances.size() << " instances.\n";
+                    }
+                }
+            } else if (gpuModelTest) {
                 GltfAssetLoader loader;
                 std::string error;
                 if (!loader.loadGeometry(std::filesystem::path{gpuModelPath}, mesh, error)) {
@@ -104,7 +154,7 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
                 }
             }
 
-            if (usingGpu && !gpuContext.uploadMesh(mesh)) {
+            if (usingGpu && (gpuSceneTest ? !gpuContext.uploadScene(gpuScene) : !gpuContext.uploadMesh(mesh))) {
                 std::cerr << "GPU mesh upload failed: " << gpuContext.lastError()
                           << "\nFalling back to the software-projected scene.\n";
                 gpuContext.shutdown();
@@ -159,12 +209,15 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
         int height = 0;
         SDL_GetWindowSizeInPixels(window, &width, &height);
         if (usingGpu) {
-            const bool gpuFrameOk = (gpuMeshTest || gpuModelTest)
-                ? gpuContext.renderMeshFrame(0.055F, 0.075F, 0.105F,
+            const bool gpuFrameOk = gpuSceneTest
+                ? gpuContext.renderSceneFrame(0.055F, 0.075F, 0.105F,
                     height > 0 ? static_cast<float>(width) / static_cast<float>(height) : (16.0F / 9.0F))
-                : (gpuTriangleTest
-                    ? gpuContext.renderTriangleFrame(0.055F, 0.075F, 0.105F)
-                    : gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F));
+                : ((gpuMeshTest || gpuModelTest)
+                    ? gpuContext.renderMeshFrame(0.055F, 0.075F, 0.105F,
+                        height > 0 ? static_cast<float>(width) / static_cast<float>(height) : (16.0F / 9.0F))
+                    : (gpuTriangleTest
+                        ? gpuContext.renderTriangleFrame(0.055F, 0.075F, 0.105F)
+                        : gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F)));
             if (!gpuFrameOk) {
                 std::cerr << "GPU frame failed: " << gpuContext.lastError()
                           << "\nSwitching to the software-projected scene.\n";
@@ -187,8 +240,8 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
         if (elapsed.count() >= 1) {
             const auto fps = frames / static_cast<unsigned int>(elapsed.count());
             const std::string mode = usingGpu
-                ? (gpuModelTest ? "GPU glTF model test" : (gpuMeshTest ? "GPU indexed mesh test"
-                    : (gpuTriangleTest ? "GPU triangle test" : "GPU clear test")))
+                ? (gpuSceneTest ? "GPU glTF scene test" : (gpuModelTest ? "GPU glTF model test" : (gpuMeshTest ? "GPU indexed mesh test"
+                    : (gpuTriangleTest ? "GPU triangle test" : "GPU clear test"))))
                 : "software 3D scene";
             const std::string windowTitle = std::string(title_) + " | " + mode + " | FPS: " + std::to_string(fps);
             SDL_SetWindowTitle(window, windowTitle.c_str());
