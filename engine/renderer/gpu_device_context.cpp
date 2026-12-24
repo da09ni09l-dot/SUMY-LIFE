@@ -1,5 +1,7 @@
 #include "engine/renderer/gpu_device_context.hpp"
 
+#include <string>
+
 namespace sumy {
 
 GpuDeviceContext::~GpuDeviceContext() {
@@ -52,6 +54,11 @@ void GpuDeviceContext::shutdown() noexcept {
     // Ensure no submitted work still references resources before releasing
     // the window's swapchain and destroying the device.
     SDL_WaitForGPUIdle(device_);
+    if (trianglePipeline_ != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(device_, trianglePipeline_);
+        trianglePipeline_ = nullptr;
+        pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+    }
     if (depthTexture_ != nullptr) {
         SDL_ReleaseGPUTexture(device_, depthTexture_);
         depthTexture_ = nullptr;
@@ -68,6 +75,121 @@ void GpuDeviceContext::shutdown() noexcept {
 
 
 bool GpuDeviceContext::renderClearFrame(const float red, const float green, const float blue) {
+    return renderFrame(red, green, blue, false);
+}
+
+bool GpuDeviceContext::renderTriangleFrame(const float red, const float green, const float blue) {
+    return renderFrame(red, green, blue, true);
+}
+
+bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFormat) {
+    if (trianglePipeline_ != nullptr && pipelineColorFormat_ == colorFormat) {
+        return true;
+    }
+    if (trianglePipeline_ != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(device_, trianglePipeline_);
+        trianglePipeline_ = nullptr;
+        pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+    }
+
+    const SDL_GPUShaderFormat availableFormats = SDL_GetGPUShaderFormats(device_);
+    SDL_GPUShaderFormat shaderFormat = SDL_GPU_SHADERFORMAT_INVALID;
+    const char* extension = nullptr;
+    if ((availableFormats & SDL_GPU_SHADERFORMAT_DXIL) != 0) {
+        shaderFormat = SDL_GPU_SHADERFORMAT_DXIL;
+        extension = "dxil";
+    } else if ((availableFormats & SDL_GPU_SHADERFORMAT_SPIRV) != 0) {
+        shaderFormat = SDL_GPU_SHADERFORMAT_SPIRV;
+        extension = "spv";
+    } else {
+        lastError_ = "The active SDL GPU driver has no packaged DXIL or SPIR-V shader format";
+        return false;
+    }
+
+    char* basePath = SDL_GetBasePath();
+    if (basePath == nullptr) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+    const std::string shaderDirectory = std::string(basePath) + "shaders/";
+    SDL_free(basePath);
+    const std::string vertexPath = shaderDirectory + "triangle.vert." + extension;
+    const std::string fragmentPath = shaderDirectory + "triangle.frag." + extension;
+
+    size_t vertexSize = 0;
+    size_t fragmentSize = 0;
+    void* vertexBytes = SDL_LoadFile(vertexPath.c_str(), &vertexSize);
+    if (vertexBytes == nullptr) {
+        lastError_ = "Could not load vertex shader " + vertexPath + ": " + SDL_GetError();
+        return false;
+    }
+    void* fragmentBytes = SDL_LoadFile(fragmentPath.c_str(), &fragmentSize);
+    if (fragmentBytes == nullptr) {
+        lastError_ = "Could not load fragment shader " + fragmentPath + ": " + SDL_GetError();
+        SDL_free(vertexBytes);
+        return false;
+    }
+
+    SDL_GPUShaderCreateInfo vertexInfo{};
+    vertexInfo.code_size = vertexSize;
+    vertexInfo.code = static_cast<const Uint8*>(vertexBytes);
+    vertexInfo.entrypoint = "main";
+    vertexInfo.format = shaderFormat;
+    vertexInfo.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+
+    SDL_GPUShaderCreateInfo fragmentInfo{};
+    fragmentInfo.code_size = fragmentSize;
+    fragmentInfo.code = static_cast<const Uint8*>(fragmentBytes);
+    fragmentInfo.entrypoint = "main";
+    fragmentInfo.format = shaderFormat;
+    fragmentInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+
+    SDL_GPUShader* vertexShader = SDL_CreateGPUShader(device_, &vertexInfo);
+    SDL_GPUShader* fragmentShader = SDL_CreateGPUShader(device_, &fragmentInfo);
+    SDL_free(vertexBytes);
+    SDL_free(fragmentBytes);
+
+    if (vertexShader == nullptr || fragmentShader == nullptr) {
+        lastError_ = SDL_GetError();
+        if (vertexShader != nullptr) SDL_ReleaseGPUShader(device_, vertexShader);
+        if (fragmentShader != nullptr) SDL_ReleaseGPUShader(device_, fragmentShader);
+        return false;
+    }
+
+    SDL_GPUColorTargetDescription colorDescription{};
+    colorDescription.format = colorFormat;
+
+    SDL_GPUGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.vertex_shader = vertexShader;
+    pipelineInfo.fragment_shader = fragmentShader;
+    pipelineInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipelineInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pipelineInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pipelineInfo.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pipelineInfo.rasterizer_state.enable_depth_clip = true;
+    pipelineInfo.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    pipelineInfo.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    pipelineInfo.depth_stencil_state.enable_depth_test = true;
+    pipelineInfo.depth_stencil_state.enable_depth_write = true;
+    pipelineInfo.target_info.color_target_descriptions = &colorDescription;
+    pipelineInfo.target_info.num_color_targets = 1;
+    pipelineInfo.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    pipelineInfo.target_info.has_depth_stencil_target = true;
+
+    trianglePipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pipelineInfo);
+    SDL_ReleaseGPUShader(device_, vertexShader);
+    SDL_ReleaseGPUShader(device_, fragmentShader);
+    if (trianglePipeline_ == nullptr) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+
+    pipelineColorFormat_ = colorFormat;
+    return true;
+}
+
+bool GpuDeviceContext::renderFrame(const float red, const float green, const float blue,
+                                   const bool drawTriangle) {
     if (!isInitialized()) {
         lastError_ = "GPU device context is not initialized";
         return false;
@@ -139,6 +261,12 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         depthHeight_ = height;
     }
 
+    const SDL_GPUTextureFormat colorFormat = SDL_GetGPUSwapchainTextureFormat(device_, window_);
+    if (drawTriangle && !createTrianglePipeline(colorFormat)) {
+        SDL_SubmitGPUCommandBuffer(commandBuffer);
+        return false;
+    }
+
     SDL_GPUColorTargetInfo colorTarget{};
     colorTarget.texture = swapchainTexture;
     colorTarget.clear_color = {red, green, blue, 1.0F};
@@ -161,6 +289,10 @@ bool GpuDeviceContext::renderClearFrame(const float red, const float green, cons
         return false;
     }
 
+    if (drawTriangle) {
+        SDL_BindGPUGraphicsPipeline(renderPass, trianglePipeline_);
+        SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
+    }
     SDL_EndGPURenderPass(renderPass);
     if (!SDL_SubmitGPUCommandBuffer(commandBuffer)) {
         lastError_ = SDL_GetError();
