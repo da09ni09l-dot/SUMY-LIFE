@@ -77,3 +77,32 @@ The depth attachment is a GPU texture created with `SDL_GPU_TEXTUREUSAGE_DEPTH_S
 - SDL_GPUTextureCreateInfo: https://wiki.libsdl.org/SDL3/SDL_GPUTextureCreateInfo
 - SDL_GPUDepthStencilTargetInfo: https://wiki.libsdl.org/SDL3/SDL_GPUDepthStencilTargetInfo
 - SDL_BeginGPURenderPass: https://wiki.libsdl.org/SDL3/SDL_BeginGPURenderPass
+
+## GPU mesh upload contract (SDL 3.2.10 verified)
+
+The next mesh-rendering slice will use the pinned SDL 3.2.10 buffer API rather
+than relying on newer SDL examples:
+
+- Create a device-local vertex buffer with
+  `SDL_GPUBufferCreateInfo{ usage = SDL_GPU_BUFFERUSAGE_VERTEX, size = ... }`
+  and a separate index buffer with `SDL_GPU_BUFFERUSAGE_INDEX`.
+- Create upload staging buffers with
+  `SDL_GPUTransferBufferCreateInfo{ usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size = ... }`.
+- Fill staging memory with `SDL_MapGPUTransferBuffer(device, transfer, cycle)`,
+  then call `SDL_UnmapGPUTransferBuffer`.
+- Record transfers inside `SDL_BeginGPUCopyPass` /
+  `SDL_EndGPUCopyPass`, using `SDL_UploadToGPUBuffer` with
+  `SDL_GPUTransferBufferLocation` and `SDL_GPUBufferRegion`.
+- Describe interleaved glTF vertices with
+  `SDL_GPUVertexBufferDescription` (slot, pitch, input_rate,
+  instance_step_rate=0) and `SDL_GPUVertexAttribute` (location,
+  buffer_slot, format, offset) in `SDL_GPUVertexInputState`.
+- Bind buffers with `SDL_BindGPUVertexBuffers` and
+  `SDL_BindGPUIndexBuffer`, then issue
+  `SDL_DrawGPUIndexedPrimitives`.
+
+The declarations above were checked against the repository's exact SDL
+`release-3.2.10` header. This is API research only: the project does not yet
+create mesh buffers or issue indexed mesh draws. Resource ownership,
+staging-buffer lifetime, vertex shader inputs, and a runtime GPU smoke test
+remain implementation work.
