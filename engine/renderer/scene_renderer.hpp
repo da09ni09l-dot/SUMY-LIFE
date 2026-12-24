@@ -7,6 +7,7 @@ namespace sumy {
 class SceneRenderer final {
 public:
     void update(float deltaSeconds, const bool* keyboardState);
+    void look(float deltaX, float deltaY);
     void render(SDL_Renderer* renderer, int width, int height) const;
 
 private:
