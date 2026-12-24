@@ -37,7 +37,7 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 ## glTF geometry loader
 
-**CPU-side geometry extraction: implemented and Windows CI build-verified.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The latest two Windows CI runs succeeded (commits 6f6b0e5 and 3f8e310).
+**CPU-side geometry extraction: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The Windows CI workflow now runs CTest after building; the glTF geometry regression test passed in run 51578896844.
 
 This is not yet visible model rendering: GPU vertex/index buffer upload, a vertex-input graphics pipeline, transforms, materials/textures, and scene integration remain pending. The existing regular scene still uses the software-projected box prototype.
 
@@ -56,7 +56,7 @@ This is not yet visible model rendering: GPU vertex/index buffer upload, a verte
 - C++20 / CMake project structure
 - SDL3 pinned to release-3.2.10 through CMake FetchContent
 - Initial Sumy world configuration and staged roadmap
-- Windows GitHub Actions build workflow added
+- Windows GitHub Actions build workflow with build and CTest steps
 
 ## Renderer limitations
 
@@ -64,10 +64,10 @@ The current normal 3D prototype transforms simple box geometry into screen-space
 
 ## Verification
 
-Latest Windows CI build succeeded for commit 6801252ad7b4f6c39b142c964900e7e568ae51ce:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51561614315
+Latest Windows CI run for commit cd407576bc2854419c34a6ecf624129d32d12ce9 succeeded:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51578896844
 
-This confirms compilation in the configured Windows CI environment. It does not yet confirm runtime behavior on the target laptop or Linux compatibility.
+The run completed both the Windows build and the CTest step successfully, including the glTF geometry regression test. This confirms the tested code path in the configured Windows CI environment. It does not yet confirm GPU runtime behavior on the target laptop or Linux compatibility.
 
 ## Overall game status
 
