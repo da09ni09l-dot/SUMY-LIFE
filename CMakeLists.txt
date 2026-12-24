@@ -43,6 +43,24 @@ add_executable(sumy_life
 target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 target_link_libraries(sumy_life PRIVATE SDL3::SDL3-static)
 
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(sumy_asset_tests
+        tests/gltf_asset_loader_tests.cpp
+        engine/assets/gltf_asset_loader.cpp
+    )
+    target_include_directories(sumy_asset_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${cgltf_SOURCE_DIR}
+    )
+    if(MSVC)
+        target_compile_options(sumy_asset_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(sumy_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME gltf_asset_loader_geometry COMMAND sumy_asset_tests)
+endif()
+
 if(MSVC)
     target_compile_options(sumy_life PRIVATE /W4 /permissive-)
 else()
