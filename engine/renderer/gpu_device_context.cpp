@@ -311,6 +311,112 @@ bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFo
     return true;
 }
 
+bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat) {
+    if (meshPipeline_ != nullptr && pipelineColorFormat_ == colorFormat) return true;
+    if (meshPipeline_ != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(device_, meshPipeline_);
+        meshPipeline_ = nullptr;
+    }
+    const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device_);
+    SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
+    const char* extension = nullptr;
+    if (formats & SDL_GPU_SHADERFORMAT_DXIL) {
+        format = SDL_GPU_SHADERFORMAT_DXIL;
+        extension = "dxil";
+    } else if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
+        format = SDL_GPU_SHADERFORMAT_SPIRV;
+        extension = "spv";
+    } else {
+        lastError_ = "No supported packaged shader format for GPU mesh pipeline";
+        return false;
+    }
+    const char* basePath = SDL_GetBasePath();
+    if (!basePath) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+    const std::string directory = std::string(basePath) + "shaders/";
+    const std::string vertexPath = directory + "mesh.vert." + extension;
+    const std::string fragmentPath = directory + "mesh.frag." + extension;
+    size_t vertexSize = 0;
+    size_t fragmentSize = 0;
+    void* vertexBytes = SDL_LoadFile(vertexPath.c_str(), &vertexSize);
+    if (!vertexBytes) {
+        lastError_ = "Could not load " + vertexPath + ": " + SDL_GetError();
+        return false;
+    }
+    void* fragmentBytes = SDL_LoadFile(fragmentPath.c_str(), &fragmentSize);
+    if (!fragmentBytes) {
+        lastError_ = "Could not load " + fragmentPath + ": " + SDL_GetError();
+        SDL_free(vertexBytes);
+        return false;
+    }
+    SDL_GPUShaderCreateInfo vi{};
+    vi.code_size = vertexSize;
+    vi.code = static_cast<const Uint8*>(vertexBytes);
+    vi.entrypoint = "main";
+    vi.format = format;
+    vi.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    SDL_GPUShaderCreateInfo fi{};
+    fi.code_size = fragmentSize;
+    fi.code = static_cast<const Uint8*>(fragmentBytes);
+    fi.entrypoint = "main";
+    fi.format = format;
+    fi.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    SDL_GPUShader* vs = SDL_CreateGPUShader(device_, &vi);
+    SDL_GPUShader* fs = SDL_CreateGPUShader(device_, &fi);
+    SDL_free(vertexBytes);
+    SDL_free(fragmentBytes);
+    if (!vs || !fs) {
+        lastError_ = SDL_GetError();
+        if (vs) SDL_ReleaseGPUShader(device_, vs);
+        if (fs) SDL_ReleaseGPUShader(device_, fs);
+        return false;
+    }
+
+    const SDL_GPUVertexBufferDescription bufferDescription{
+        0, static_cast<Uint32>(sizeof(GltfVertex)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0
+    };
+    const SDL_GPUVertexAttribute attributes[] = {
+        {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, static_cast<Uint32>(offsetof(GltfVertex, position))},
+        {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, static_cast<Uint32>(offsetof(GltfVertex, normal))},
+        {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, static_cast<Uint32>(offsetof(GltfVertex, texcoord))}
+    };
+    SDL_GPUVertexInputState input{};
+    input.vertex_buffer_descriptions = &bufferDescription;
+    input.num_vertex_buffers = 1;
+    input.vertex_attributes = attributes;
+    input.num_vertex_attributes = 3;
+    SDL_GPUColorTargetDescription color{};
+    color.format = colorFormat;
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vs;
+    pi.fragment_shader = fs;
+    pi.vertex_input_state = input;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pi.rasterizer_state.enable_depth_clip = true;
+    pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    pi.depth_stencil_state.enable_depth_test = true;
+    pi.depth_stencil_state.enable_depth_write = true;
+    pi.target_info.color_target_descriptions = &color;
+    pi.target_info.num_color_targets = 1;
+    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    pi.target_info.has_depth_stencil_target = true;
+    meshPipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
+    SDL_ReleaseGPUShader(device_, vs);
+    SDL_ReleaseGPUShader(device_, fs);
+    if (!meshPipeline_) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+    pipelineColorFormat_ = colorFormat;
+    return true;
+}
+
 bool GpuDeviceContext::renderFrame(const float red, const float green, const float blue,
                                    const bool drawTriangle) {
     if (!isInitialized()) {
