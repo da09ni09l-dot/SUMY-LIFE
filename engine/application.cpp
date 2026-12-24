@@ -1,6 +1,11 @@
 #include "engine/application.hpp"
+#include "engine/renderer/scene_renderer.hpp"
 
+#include <SDL3/SDL.h>
+
+#include <chrono>
 #include <iostream>
+#include <string>
 
 namespace sumy {
 
@@ -8,13 +13,64 @@ Application::Application(const std::string_view title)
     : title_(title) {}
 
 int Application::run() {
-    std::cout << "====================================\n";
-    std::cout << "  " << title_ << "\n";
-    std::cout << "  SUMY-LIFE engine bootstrap v0.1.0\n";
-    std::cout << "====================================\n";
-    std::cout << "Engine status: initialized\n";
-    std::cout << "World status: configuration stage\n";
-    std::cout << "Next milestone: window and renderer\n";
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
+        return 1;
+    }
+
+    SDL_Window* window = SDL_CreateWindow(title_.data(), 1280, 720, SDL_WINDOW_RESIZABLE);
+    if (window == nullptr) {
+        std::cerr << "Window creation failed: " << SDL_GetError() << '\n';
+        SDL_Quit();
+        return 1;
+    }
+
+    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
+    if (renderer == nullptr) {
+        std::cerr << "Renderer creation failed: " << SDL_GetError() << '\n';
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
+    SDL_SetRenderVSync(renderer, 1);
+    std::cout << "SUMY-LIFE engine v0.2.0 started. Press Escape to exit.\n";
+
+    SceneRenderer scene;
+    bool running = true;
+    auto fpsStart = std::chrono::steady_clock::now();
+    unsigned int frames = 0;
+
+    while (running) {
+        SDL_Event event{};
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT) {
+                running = false;
+            } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
+                running = false;
+            }
+        }
+
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSizeInPixels(window, &width, &height);
+        scene.render(renderer, width, height);
+        ++frames;
+
+        const auto now = std::chrono::steady_clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - fpsStart);
+        if (elapsed.count() >= 1) {
+            const auto fps = frames / static_cast<unsigned int>(elapsed.count());
+            const std::string windowTitle = std::string(title_) + " | FPS: " + std::to_string(fps);
+            SDL_SetWindowTitle(window, windowTitle.c_str());
+            frames = 0;
+            fpsStart = now;
+        }
+    }
+
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
     return 0;
 }
 
