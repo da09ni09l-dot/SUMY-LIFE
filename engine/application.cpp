@@ -1,5 +1,5 @@
 #include "engine/application.hpp"
-#include "engine/renderer/scene_renderer.hpp"
+#include "engine/renderer/software_scene_backend.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -39,7 +39,8 @@ int Application::run() {
     }
     std::cout << "SUMY-LIFE prototype. WASD move, mouse look (arrows/QE fallback), Space/Ctrl fly, Escape quit.\n";
 
-    SceneRenderer scene;
+    SoftwareSceneBackend softwareBackend;
+    RendererBackend& scene = softwareBackend;
     bool running = true;
     auto previousFrame = std::chrono::steady_clock::now();
     auto fpsStart = previousFrame;
