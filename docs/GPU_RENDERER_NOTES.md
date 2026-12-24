@@ -69,6 +69,30 @@ The depth attachment is a GPU texture created with `SDL_GPU_TEXTUREUSAGE_DEPTH_S
 5. Port scene meshes and camera transforms.
 6. Add materials, texture loading, and lighting after depth-tested geometry is stable.
 
+## Indexed mesh path
+
+The renderer now has a separate indexed-mesh pipeline alongside the original
+vertex-ID triangle diagnostic:
+
+- `GpuDeviceContext::uploadMesh` validates 32-bit triangle indices and
+  buffer-size limits, creates device-local vertex/index buffers, maps upload
+  transfer buffers, copies the data through an SDL GPU copy pass, submits it,
+  and waits for the upload to finish before retiring staging resources.
+- The mesh pipeline describes the interleaved `GltfVertex` layout
+  (POSITION, NORMAL, TEXCOORD_0) and binds a vertex buffer plus a 32-bit index
+  buffer before `SDL_DrawGPUIndexedPrimitives`.
+- `--gpu-mesh-test` uploads a small synthetic indexed triangle to
+  exercise the complete upload/bind/draw path. It is a diagnostic, not yet a
+  glTF city-model viewer.
+- The regular launch still uses the software scene. Arbitrary glTF model
+  transforms, camera matrices, material/texture binding, scene integration,
+  and physical-GPU runtime validation remain outstanding.
+
+The mesh path uses the SDL 3.2.10 API contract recorded above. Keep transfer
+buffers alive until the copy submission has completed; do not create or upload
+mesh buffers every frame. Replace existing mesh resources only after prior
+GPU work has been synchronized.
+
 ## References
 
 - SDL3 GPU overview: https://wiki.libsdl.org/SDL3/CategoryGPU
