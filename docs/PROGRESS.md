@@ -35,6 +35,12 @@ GPU triangle test mode: launch with `--gpu-triangle-test`. The normal launch con
 
 Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
 
+## glTF geometry loader
+
+**CPU-side geometry extraction: implemented and Windows CI build-verified.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The latest two Windows CI runs succeeded (commits 6f6b0e5 and 3f8e310).
+
+This is not yet visible model rendering: GPU vertex/index buffer upload, a vertex-input graphics pipeline, transforms, materials/textures, and scene integration remain pending. The existing regular scene still uses the software-projected box prototype.
+
 ## Current prototype controls
 
 - W / S: move forward and backward
