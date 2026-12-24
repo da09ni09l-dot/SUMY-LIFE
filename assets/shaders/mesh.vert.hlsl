@@ -1,3 +1,8 @@
+cbuffer TransformUniform : register(b0, space1)
+{
+    float4x4 modelViewProjection : packoffset(c0);
+};
+
 struct VertexInput
 {
     float3 position : TEXCOORD0;
@@ -14,7 +19,7 @@ struct VertexOutput
 VertexOutput main(VertexInput input)
 {
     VertexOutput output;
-    output.position = float4(input.position, 1.0);
+    output.position = mul(modelViewProjection, float4(input.position, 1.0));
     output.color = float4(0.25 + 0.65 * abs(input.normal), 1.0);
     return output;
 }
