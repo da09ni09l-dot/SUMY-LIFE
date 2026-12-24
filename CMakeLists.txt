@@ -23,6 +23,7 @@ add_executable(sumy_life
     src/main.cpp
     engine/application.cpp
     engine/renderer/scene_renderer.cpp
+    engine/renderer/gpu_device_context.cpp
 )
 
 target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
