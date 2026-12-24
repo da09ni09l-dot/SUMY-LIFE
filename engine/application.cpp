@@ -82,8 +82,7 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
                             }
                             // The current diagnostic shader uses clip-space coordinates.
                             // Keep the fitted model inside the visible depth interval.
-                            mesh.vertices[&vertex - mesh.vertices.data()].position[2] =
-                                (mesh.vertices[&vertex - mesh.vertices.data()].position[2] * 0.5F) + 0.5F;
+                            vertex.position[2] = vertex.position[2] * 0.5F + 0.5F;
                         }
                         std::cout << "Loaded glTF geometry: " << mesh.vertices.size()
                                   << " vertices, " << mesh.indices.size() << " indices.\n";
