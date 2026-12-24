@@ -37,9 +37,9 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 ## glTF geometry loader
 
-**CPU-side geometry extraction: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. The Windows CI workflow now runs CTest after building; the glTF geometry regression test passed in run 51578896844.
+**CPU-side geometry extraction and scene-node transforms: implemented and regression-tested in Windows CI.** The loader parses and validates glTF 2.0 assets, reads triangle-list POSITION data, optional NORMAL and TEXCOORD_0 attributes, and indexed or non-indexed geometry into CPU vertex/index arrays. It traverses the selected/default scene hierarchy, collects mesh instances, applies each node's world transform (including parent translation/rotation/scale), and transforms normals using the inverse-transpose of the world matrix's 3×3 portion. A regression fixture with nested translated nodes verifies the accumulated world-space vertex positions. The Windows CI build and CTest passed in run 51603053671.
 
-The SDL GPU path now has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, indexed draw submission, and a vertex-stage model-view-projection uniform slot, now supplied with a perspective projection matrix and window aspect ratio in the diagnostic model path. `--gpu-mesh-test` uploads a synthetic indexed triangle. The new `--gpu-model-test <path-to-file.gltf>` loads glTF triangle geometry through the CPU loader, normalizes its bounds into the diagnostic clip-space view, uploads it, and submits indexed drawing. This is a geometry smoke-test only: glTF node transforms, scene hierarchy, gameplay camera integration, materials/textures, and regular city-scene integration remain future work. Windows CI build and CTest passed for the perspective-camera model diagnostic in run 51593752188. Runtime validation on a physical GPU is still pending. The normal game launch still uses the software-projected box prototype.
+The SDL GPU path has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, indexed draw submission, and a vertex-stage model-view-projection uniform slot supplied with a perspective projection matrix and window aspect ratio in the diagnostic model path. `--gpu-mesh-test` uploads a synthetic indexed triangle. `--gpu-model-test <path-to-file.gltf>` loads glTF triangle geometry, applies scene-node transforms, normalizes its bounds into the diagnostic view, uploads it, and submits indexed drawing. This remains a geometry smoke test: material/texture support, full glTF scene features, gameplay camera integration, and regular city-scene integration remain future work. Runtime validation on a physical GPU is still pending. The normal game launch still uses the software-projected box prototype.
 
 ## Current prototype controls
 
@@ -64,10 +64,10 @@ The current normal 3D prototype transforms simple box geometry into screen-space
 
 ## Verification
 
-Latest relevant Windows CI run for the perspective-camera glTF model diagnostic commit 2921e8b04566f0459a01f5438521eb957e4a77fd succeeded:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51593752188
+Latest relevant Windows CI run for nested glTF scene-node transform support succeeded:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51603053671
 
-The run completed the Windows build and CTest successfully, including DXC shader compilation and the glTF geometry regression test. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
+The run completed Windows configuration, build, DXC shader compilation, and CTest successfully, including the nested-node transform regression test. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
 
 ## Overall game status
 
