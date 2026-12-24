@@ -19,16 +19,17 @@ Updated: 2026-12-24
 
 ## Current milestone: GPU renderer foundation
 
-**Implementation progress: 0%.** This is a new milestone; work has not yet been implemented.
+**Milestone planning/research progress: 1/7 tasks (14%).** This is progress within the GPU-renderer milestone, not the percentage of the entire game. No GPU rendering code has been integrated yet.
 
-Planned tasks:
-- Review SDL3 GPU API and supported backend requirements
-- Separate renderer backend from platform/window setup
-- Create and validate a minimal GPU device and swapchain
-- Add depth-buffered triangle rendering
-- Add shader loading and a basic material pipeline
-- Add GPU resource cleanup and resize handling
-- Preserve the current renderer as a fallback during transition
+- [x] Review SDL3 GPU API and supported backend requirements
+- [ ] Add a renderer backend interface separating scene rendering from SDL platform setup
+- [ ] Create and validate a minimal GPU device and swapchain
+- [ ] Add depth-buffered triangle rendering
+- [ ] Add shader loading and a basic material pipeline
+- [ ] Add GPU resource cleanup and resize handling
+- [ ] Preserve the current renderer as a fallback during transition
+
+Technical notes: docs/GPU_RENDERER_NOTES.md. The notes explicitly target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
 
 ## Current prototype controls
 
