@@ -103,6 +103,109 @@ bool GpuDeviceContext::renderMeshFrame(const float red, const float green, const
     return renderFrame(red, green, blue, false, true);
 }
 
+bool GpuDeviceContext::uploadMesh(const GltfMeshData& mesh) {
+    if (!isInitialized()) {
+        lastError_ = "GPU device context is not initialized";
+        return false;
+    }
+    if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0 ||
+        mesh.vertices.size() > std::numeric_limits<Uint32>::max() / sizeof(GltfVertex) ||
+        mesh.indices.size() > std::numeric_limits<Uint32>::max() / sizeof(std::uint32_t)) {
+        lastError_ = "GPU mesh is empty, incomplete, or too large";
+        return false;
+    }
+    for (const std::uint32_t index : mesh.indices) {
+        if (index >= mesh.vertices.size()) {
+            lastError_ = "GPU mesh index is outside the vertex array";
+            return false;
+        }
+    }
+    if (!SDL_WaitForGPUIdle(device_)) {
+        lastError_ = SDL_GetError();
+        return false;
+    }
+
+    const Uint32 vertexBytes = static_cast<Uint32>(mesh.vertices.size() * sizeof(GltfVertex));
+    const Uint32 indexBytes = static_cast<Uint32>(mesh.indices.size() * sizeof(std::uint32_t));
+    SDL_GPUBufferCreateInfo vbInfo{};
+    vbInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    vbInfo.size = vertexBytes;
+    SDL_GPUBufferCreateInfo ibInfo{};
+    ibInfo.usage = SDL_GPU_BUFFERUSAGE_INDEX;
+    ibInfo.size = indexBytes;
+    SDL_GPUBuffer* vb = SDL_CreateGPUBuffer(device_, &vbInfo);
+    SDL_GPUBuffer* ib = SDL_CreateGPUBuffer(device_, &ibInfo);
+
+    SDL_GPUTransferBufferCreateInfo vtInfo{};
+    vtInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    vtInfo.size = vertexBytes;
+    SDL_GPUTransferBufferCreateInfo itInfo{};
+    itInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    itInfo.size = indexBytes;
+    SDL_GPUTransferBuffer* vt = SDL_CreateGPUTransferBuffer(device_, &vtInfo);
+    SDL_GPUTransferBuffer* it = SDL_CreateGPUTransferBuffer(device_, &itInfo);
+    const auto cleanup = [&]() {
+        if (vb) SDL_ReleaseGPUBuffer(device_, vb);
+        if (ib) SDL_ReleaseGPUBuffer(device_, ib);
+        if (vt) SDL_ReleaseGPUTransferBuffer(device_, vt);
+        if (it) SDL_ReleaseGPUTransferBuffer(device_, it);
+    };
+    if (!vb || !ib || !vt || !it) {
+        lastError_ = SDL_GetError();
+        cleanup();
+        return false;
+    }
+
+    void* vm = SDL_MapGPUTransferBuffer(device_, vt, false);
+    void* im = SDL_MapGPUTransferBuffer(device_, it, false);
+    if (!vm || !im) {
+        lastError_ = SDL_GetError();
+        if (vm) SDL_UnmapGPUTransferBuffer(device_, vt);
+        if (im) SDL_UnmapGPUTransferBuffer(device_, it);
+        cleanup();
+        return false;
+    }
+    std::memcpy(vm, mesh.vertices.data(), vertexBytes);
+    std::memcpy(im, mesh.indices.data(), indexBytes);
+    SDL_UnmapGPUTransferBuffer(device_, vt);
+    SDL_UnmapGPUTransferBuffer(device_, it);
+
+    SDL_GPUCommandBuffer* command = SDL_AcquireGPUCommandBuffer(device_);
+    if (!command) {
+        lastError_ = SDL_GetError();
+        cleanup();
+        return false;
+    }
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(command);
+    if (!copy) {
+        lastError_ = SDL_GetError();
+        SDL_CancelGPUCommandBuffer(command);
+        cleanup();
+        return false;
+    }
+    const SDL_GPUTransferBufferLocation vsrc{vt, 0};
+    const SDL_GPUBufferRegion vdst{vb, 0, vertexBytes};
+    const SDL_GPUTransferBufferLocation isrc{it, 0};
+    const SDL_GPUBufferRegion idst{ib, 0, indexBytes};
+    SDL_UploadToGPUBuffer(copy, &vsrc, &vdst, false);
+    SDL_UploadToGPUBuffer(copy, &isrc, &idst, false);
+    SDL_EndGPUCopyPass(copy);
+    if (!SDL_SubmitGPUCommandBuffer(command) || !SDL_WaitForGPUIdle(device_)) {
+        lastError_ = SDL_GetError();
+        cleanup();
+        return false;
+    }
+    SDL_ReleaseGPUTransferBuffer(device_, vt);
+    SDL_ReleaseGPUTransferBuffer(device_, it);
+    if (meshVertexBuffer_) SDL_ReleaseGPUBuffer(device_, meshVertexBuffer_);
+    if (meshIndexBuffer_) SDL_ReleaseGPUBuffer(device_, meshIndexBuffer_);
+    meshVertexBuffer_ = vb;
+    meshIndexBuffer_ = ib;
+    meshIndexCount_ = static_cast<Uint32>(mesh.indices.size());
+    lastError_.clear();
+    return true;
+}
+
 bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFormat) {
     if (trianglePipeline_ != nullptr && pipelineColorFormat_ == colorFormat) {
         return true;
