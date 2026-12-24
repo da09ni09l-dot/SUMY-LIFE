@@ -1,0 +1,27 @@
+{
+  "world": {
+    "id": "sumy_ukraine",
+    "display_name": "Суми",
+    "country": "Україна",
+    "currency": "UAH",
+    "currency_symbol": "₴",
+    "coordinate_system": "WGS84",
+    "streaming": { "enabled": true, "load_radius_m": 450, "unload_radius_m": 650 }
+  },
+  "districts": [
+    "Центр", "Хіммістечко", "9-й мікрорайон", "12-й мікрорайон",
+    "Роменський", "Курський", "Басівка", "Добровільна",
+    "Приватний сектор", "Промислові зони"
+  ],
+  "landmarks": ["Річка Псел", "Мости", "Парки"],
+  "performance_targets": {
+    "minimum_ram_gb": 8,
+    "target_resolution": "1280x720",
+    "target_fps": 30,
+    "quality_preset": "low"
+  },
+  "notes": [
+    "District list is an initial planning list, not a final verified city dataset.",
+    "Performance values are design targets and have not yet been benchmarked."
+  ]
+}
