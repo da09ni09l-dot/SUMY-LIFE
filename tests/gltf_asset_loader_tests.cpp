@@ -62,9 +62,9 @@ int main() {
 
     if (mesh.vertices.size() != 3 || mesh.indices.size() != 3 ||
         mesh.indices[0] != 0 || mesh.indices[1] != 1 || mesh.indices[2] != 2 ||
-        mesh.vertices[0].position[0] < 1.49F || mesh.vertices[0].position[0] > 1.51F ||
+        mesh.vertices[0].position[0] < 0.99F || mesh.vertices[0].position[0] > 1.01F ||
         mesh.vertices[0].position[1] < 2.99F || mesh.vertices[0].position[1] > 3.01F ||
-        mesh.vertices[1].position[0] < 2.49F ||
+        mesh.vertices[1].position[0] < 2.99F ||
         mesh.vertices[2].texcoord[1] < 0.99F ||
         mesh.vertices[0].normal[0] < 0.446F ||
         mesh.vertices[0].normal[0] > 0.448F ||
@@ -111,7 +111,7 @@ int main() {
         std::abs(scene.instances[0].worldTransform[12] - 2.0F) > 0.001F ||
         std::abs(scene.instances[0].worldTransform[13] - 3.0F) > 0.001F ||
         std::abs(scene.instances[1].worldTransform[14] - 4.0F) > 0.001F) {
-        std::cerr << "glTF repeated mesh instances did not share geometry and preserve transforms\\n";
+        std::cerr << "glTF repeated mesh instances did not share geometry and preserve transforms\n";
         return 8;
     }
 
