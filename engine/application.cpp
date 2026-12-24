@@ -80,9 +80,6 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
                                 const float center = (minimum[axis] + maximum[axis]) * 0.5F;
                                 vertex.position[axis] = (vertex.position[axis] - center) * scale;
                             }
-                            // The current diagnostic shader uses clip-space coordinates.
-                            // Keep the fitted model inside the visible depth interval.
-                            vertex.position[2] = vertex.position[2] * 0.5F + 0.5F;
                         }
                         std::cout << "Loaded glTF geometry: " << mesh.vertices.size()
                                   << " vertices, " << mesh.indices.size() << " indices.\n";
@@ -163,7 +160,8 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest, const 
         SDL_GetWindowSizeInPixels(window, &width, &height);
         if (usingGpu) {
             const bool gpuFrameOk = (gpuMeshTest || gpuModelTest)
-                ? gpuContext.renderMeshFrame(0.055F, 0.075F, 0.105F)
+                ? gpuContext.renderMeshFrame(0.055F, 0.075F, 0.105F,
+                    height > 0 ? static_cast<float>(width) / static_cast<float>(height) : (16.0F / 9.0F))
                 : (gpuTriangleTest
                     ? gpuContext.renderTriangleFrame(0.055F, 0.075F, 0.105F)
                     : gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F));
