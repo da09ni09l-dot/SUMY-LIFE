@@ -28,7 +28,7 @@ public:
     bool renderClearFrame(float red, float green, float blue);
     bool renderTriangleFrame(float red, float green, float blue);
     bool uploadMesh(const GltfMeshData& mesh);
-    bool renderMeshFrame(float red, float green, float blue);
+    bool renderMeshFrame(float red, float green, float blue, float aspectRatio);
 
     [[nodiscard]] bool isInitialized() const noexcept;
     [[nodiscard]] const char* driverName() const noexcept;
@@ -36,7 +36,8 @@ public:
     [[nodiscard]] const std::string& lastError() const noexcept;
 
 private:
-    bool renderFrame(float red, float green, float blue, bool drawTriangle, bool drawMesh);
+    bool renderFrame(float red, float green, float blue, bool drawTriangle, bool drawMesh,
+                     float aspectRatio = 16.0F / 9.0F);
     bool createTrianglePipeline(SDL_GPUTextureFormat colorFormat);
     bool createMeshPipeline(SDL_GPUTextureFormat colorFormat);
 
