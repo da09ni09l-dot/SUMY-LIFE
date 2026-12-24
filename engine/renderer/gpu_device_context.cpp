@@ -312,7 +312,7 @@ bool GpuDeviceContext::createTrianglePipeline(const SDL_GPUTextureFormat colorFo
 }
 
 bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat) {
-    if (meshPipeline_ != nullptr && pipelineColorFormat_ == colorFormat) return true;
+    if (meshPipeline_ != nullptr && meshPipelineColorFormat_ == colorFormat) return true;
     if (meshPipeline_ != nullptr) {
         SDL_ReleaseGPUGraphicsPipeline(device_, meshPipeline_);
         meshPipeline_ = nullptr;
@@ -413,12 +413,12 @@ bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat
         lastError_ = SDL_GetError();
         return false;
     }
-    pipelineColorFormat_ = colorFormat;
+    meshPipelineColorFormat_ = colorFormat;
     return true;
 }
 
 bool GpuDeviceContext::renderFrame(const float red, const float green, const float blue,
-                                   const bool drawTriangle) {
+                                   const bool drawTriangle, const bool drawMesh) {
     if (!isInitialized()) {
         lastError_ = "GPU device context is not initialized";
         return false;
@@ -495,6 +495,12 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         SDL_SubmitGPUCommandBuffer(commandBuffer);
         return false;
     }
+    if (drawMesh && (!meshVertexBuffer_ || !meshIndexBuffer_ || meshIndexCount_ == 0 ||
+                     !createMeshPipeline(colorFormat))) {
+        if (lastError_.empty()) lastError_ = "No GPU mesh has been uploaded";
+        SDL_SubmitGPUCommandBuffer(commandBuffer);
+        return false;
+    }
 
     SDL_GPUColorTargetInfo colorTarget{};
     colorTarget.texture = swapchainTexture;
@@ -521,6 +527,14 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
     if (drawTriangle) {
         SDL_BindGPUGraphicsPipeline(renderPass, trianglePipeline_);
         SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
+    }
+    if (drawMesh) {
+        SDL_BindGPUGraphicsPipeline(renderPass, meshPipeline_);
+        const SDL_GPUBufferBinding vertexBinding{meshVertexBuffer_, 0};
+        const SDL_GPUBufferBinding indexBinding{meshIndexBuffer_, 0};
+        SDL_BindGPUVertexBuffers(renderPass, 0, &vertexBinding, 1);
+        SDL_BindGPUIndexBuffer(renderPass, &indexBinding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+        SDL_DrawGPUIndexedPrimitives(renderPass, meshIndexCount_, 1, 0, 0, 0);
     }
     SDL_EndGPURenderPass(renderPass);
     if (!SDL_SubmitGPUCommandBuffer(commandBuffer)) {
