@@ -3,6 +3,8 @@
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_video.h>
 
+#include "engine/assets/gltf_asset_loader.hpp"
+
 #include <string>
 
 namespace sumy {
@@ -25,6 +27,8 @@ public:
     // Returns false on an SDL GPU error; a minimized window is treated as a skipped frame.
     bool renderClearFrame(float red, float green, float blue);
     bool renderTriangleFrame(float red, float green, float blue);
+    bool uploadMesh(const GltfMeshData& mesh);
+    bool renderMeshFrame(float red, float green, float blue);
 
     [[nodiscard]] bool isInitialized() const noexcept;
     [[nodiscard]] const char* driverName() const noexcept;
@@ -34,11 +38,16 @@ public:
 private:
     bool renderFrame(float red, float green, float blue, bool drawTriangle);
     bool createTrianglePipeline(SDL_GPUTextureFormat colorFormat);
+    bool createMeshPipeline(SDL_GPUTextureFormat colorFormat);
 
     SDL_GPUDevice* device_{nullptr};
     SDL_Window* window_{nullptr};
     SDL_GPUTexture* depthTexture_{nullptr};
     SDL_GPUGraphicsPipeline* trianglePipeline_{nullptr};
+    SDL_GPUGraphicsPipeline* meshPipeline_{nullptr};
+    SDL_GPUBuffer* meshVertexBuffer_{nullptr};
+    SDL_GPUBuffer* meshIndexBuffer_{nullptr};
+    Uint32 meshIndexCount_{0};
     SDL_GPUTextureFormat pipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
     Uint32 depthWidth_{0};
     Uint32 depthHeight_{0};
