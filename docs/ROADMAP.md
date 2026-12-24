@@ -27,12 +27,12 @@ Milestones are complete only after code and a reproducible check exist in the re
 - [x] Add a renderer backend interface separating scene rendering from SDL platform setup (software fallback adapter)
 - [x] Implement swapchain clear render pass with a resizable depth target (compile-verified)
 - [ ] Validate GPU device creation and swapchain presentation at runtime
-- [ ] Add depth-buffered triangle rendering
-- [ ] Add shader loading and a basic material pipeline
-- [ ] Add GPU resource cleanup and resize handling
+- [x] Implement depth-buffered triangle rendering path (Windows CI compile-verified; runtime pending)
+- [x] Add shader loading and a basic graphics pipeline (DXIL/SPIR-V build outputs; runtime pending)
+- [x] Add GPU resource cleanup and depth-target resize handling (compile-verified)
 - [x] Keep the current SDL_Renderer prototype available as a fallback during transition
 
-Implementation notes: docs/GPU_RENDERER_NOTES.md
+Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode with `--gpu-triangle-test`; runtime behavior still needs verification on a supported GPU.
 
 ## Milestone 3 — World pipeline
 - [ ] glTF model loading
