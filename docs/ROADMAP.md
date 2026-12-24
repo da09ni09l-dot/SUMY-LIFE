@@ -42,7 +42,11 @@ Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode wi
 - [ ] Collision and navigation foundations
 
 ## Milestone 4 — Player and interaction
-- [ ] Third-person character controller
+- [ ] Third-person character controller and follow camera
+- [ ] First-person camera mode
+- [ ] Runtime camera-mode toggle between first and third person
+- [ ] Smooth camera transitions and collision-aware camera positioning
+- [ ] Separate first-/third-person camera presets for on-foot and vehicle control
 - [ ] Vehicle entry and exit
 - [ ] Physical door interaction
 - [ ] Interior streaming
