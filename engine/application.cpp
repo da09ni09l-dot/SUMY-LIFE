@@ -31,7 +31,9 @@ int Application::run(const bool gpuClearTest, const bool gpuTriangleTest) {
     if (gpuClearTest || gpuTriangleTest) {
         usingGpu = gpuContext.initialize(window);
         if (usingGpu) {
-            std::cout << "GPU clear-pass test active. This test clears the swapchain and depth target; it does not draw scene geometry yet.\n";
+            std::cout << (gpuTriangleTest
+                ? "GPU triangle test active. This draws a depth-tested triangle using packaged shaders.\n"
+                : "GPU clear-pass test active. This clears the swapchain and depth target.\n");
             if (const char* driver = gpuContext.driverName()) {
                 std::cout << "SDL GPU driver: " << driver << '\n';
             }
