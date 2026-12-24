@@ -13,7 +13,7 @@ namespace sumy {
 Application::Application(const std::string_view title)
     : title_(title) {}
 
-int Application::run(const bool gpuClearTest) {
+int Application::run(const bool gpuClearTest, const bool gpuTriangleTest) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return 1;
@@ -28,7 +28,7 @@ int Application::run(const bool gpuClearTest) {
 
     GpuDeviceContext gpuContext;
     bool usingGpu = false;
-    if (gpuClearTest) {
+    if (gpuClearTest || gpuTriangleTest) {
         usingGpu = gpuContext.initialize(window);
         if (usingGpu) {
             std::cout << "GPU clear-pass test active. This test clears the swapchain and depth target; it does not draw scene geometry yet.\n";
@@ -87,7 +87,10 @@ int Application::run(const bool gpuClearTest) {
         int height = 0;
         SDL_GetWindowSizeInPixels(window, &width, &height);
         if (usingGpu) {
-            if (!gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F)) {
+            const bool gpuFrameOk = gpuTriangleTest
+                ? gpuContext.renderTriangleFrame(0.055F, 0.075F, 0.105F)
+                : gpuContext.renderClearFrame(0.055F, 0.075F, 0.105F);
+            if (!gpuFrameOk) {
                 std::cerr << "GPU frame failed: " << gpuContext.lastError()
                           << "\nSwitching to the software-projected scene.\n";
                 gpuContext.shutdown();
@@ -108,7 +111,7 @@ int Application::run(const bool gpuClearTest) {
         const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - fpsStart);
         if (elapsed.count() >= 1) {
             const auto fps = frames / static_cast<unsigned int>(elapsed.count());
-            const std::string mode = usingGpu ? "GPU clear test" : "software 3D scene";
+            const std::string mode = usingGpu ? (gpuTriangleTest ? "GPU triangle test" : "GPU clear test") : "software 3D scene";
             const std::string windowTitle = std::string(title_) + " | " + mode + " | FPS: " + std::to_string(fps);
             SDL_SetWindowTitle(window, windowTitle.c_str());
             frames = 0;
