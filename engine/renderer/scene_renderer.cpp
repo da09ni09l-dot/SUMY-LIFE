@@ -78,6 +78,13 @@ std::vector<Triangle> makeCityScene() {
         addBox(triangles, {static_cast<float>(x),0.012F,-3.0F}, {3.4F,0.025F,0.16F}, {224,215,179,255});
     }
 
+    // Simple zebra crossings at the approaches to the junction.
+    for (int stripe = 0; stripe < 7; ++stripe) {
+        const float x = -2.7F + static_cast<float>(stripe) * 0.9F;
+        addBox(triangles, {x,0.025F,-7.45F}, {0.48F,0.025F,0.72F}, {224,224,211,255});
+        addBox(triangles, {x,0.025F,1.45F}, {0.48F,0.025F,0.72F}, {224,224,211,255});
+    }
+
     for (int z = -8; z < 65; z += 8) {
         addBox(triangles, {0.0F,0.012F,static_cast<float>(z)}, {0.16F,0.025F,3.4F}, {224,215,179,255});
     }
