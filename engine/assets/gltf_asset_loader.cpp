@@ -3,6 +3,7 @@
 
 #include "engine/assets/gltf_asset_loader.hpp"
 
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -49,6 +50,25 @@ bool finiteVertex(const GltfVertex& vertex) {
     return true;
 }
 
+bool transformVertex(GltfVertex& vertex, const cgltf_float* m) {
+    const float x=vertex.position[0], y=vertex.position[1], z=vertex.position[2];
+    vertex.position[0]=m[0]*x+m[4]*y+m[8]*z+m[12];
+    vertex.position[1]=m[1]*x+m[5]*y+m[9]*z+m[13];
+    vertex.position[2]=m[2]*x+m[6]*y+m[10]*z+m[14];
+    const float a=m[0], b=m[4], c=m[8], d=m[1], e=m[5], f=m[9], g=m[2], h=m[6], i=m[10];
+    const float A=e*i-f*h, B=f*g-d*i, C=d*h-e*g;
+    const float det=a*A+b*B+c*C;
+    if (std::abs(det)<1.0e-8F || !std::isfinite(det)) return false;
+    const float nx=vertex.normal[0], ny=vertex.normal[1], nz=vertex.normal[2], q=1.0F/det;
+    float tx=(A*nx+(c*h-b*i)*ny+(b*f-c*e)*nz)*q;
+    float ty=(B*nx+(a*i-c*g)*ny+(c*d-a*f)*nz)*q;
+    float tz=(C*nx+(b*g-a*h)*ny+(a*e-b*d)*nz)*q;
+    const float len=std::sqrt(tx*tx+ty*ty+tz*tz);
+    if (len>1.0e-8F && std::isfinite(len)) { tx/=len; ty/=len; tz/=len; }
+    vertex.normal[0]=tx; vertex.normal[1]=ty; vertex.normal[2]=tz;
+    return finiteVertex(vertex);
+}
+
 } // namespace
 
 bool GltfAssetLoader::inspect(const std::filesystem::path& path,
@@ -70,8 +90,30 @@ bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
     ParsedAsset asset;
     if (!parseAsset(path, asset, error)) return false;
 
-    for (cgltf_size meshIndex = 0; meshIndex < asset.data->meshes_count; ++meshIndex) {
-        const cgltf_mesh& sourceMesh = asset.data->meshes[meshIndex];
+    struct MeshInstance { const cgltf_mesh* mesh; std::array<cgltf_float, 16> transform; };
+    std::vector<MeshInstance> instances;
+    const auto collectNode = [&](const cgltf_node* root, auto&& self) -> void {
+        if (root->mesh != nullptr) {
+            MeshInstance instance{};
+            instance.mesh = root->mesh;
+            cgltf_node_transform_world(root, instance.transform.data());
+            instances.push_back(instance);
+        }
+        for (cgltf_size child=0; child<root->children_count; ++child) self(root->children[child], self);
+    };
+    if (asset.data->scenes_count > 0) {
+        const cgltf_scene* scene = asset.data->scene != nullptr ? asset.data->scene : &asset.data->scenes[0];
+        for (cgltf_size root=0; root<scene->nodes_count; ++root) collectNode(scene->nodes[root], collectNode);
+    } else if (asset.data->nodes_count > 0) {
+        for (cgltf_size n=0; n<asset.data->nodes_count; ++n)
+            if (asset.data->nodes[n].parent == nullptr) collectNode(&asset.data->nodes[n], collectNode);
+    } else {
+        for (cgltf_size n=0; n<asset.data->meshes_count; ++n)
+            instances.push_back({&asset.data->meshes[n], {}});
+    }
+    for (const MeshInstance& instance : instances) {
+        const cgltf_mesh& sourceMesh = *instance.mesh;
+        const cgltf_float* worldTransform = asset.data->nodes_count > 0 ? instance.transform.data() : nullptr;
         for (cgltf_size primitiveIndex = 0;
              primitiveIndex < sourceMesh.primitives_count; ++primitiveIndex) {
             const cgltf_primitive& primitive = sourceMesh.primitives[primitiveIndex];
@@ -137,6 +179,11 @@ bool GltfAssetLoader::loadGeometry(const std::filesystem::path& path,
                 if (texcoords != nullptr &&
                     !cgltf_accessor_read_float(texcoords, vertexIndex, vertex.texcoord, 2)) {
                     error = "Unable to read glTF TEXCOORD_0 accessor";
+                    mesh = {};
+                    return false;
+                }
+                if (worldTransform != nullptr && !transformVertex(vertex, worldTransform)) {
+                    error = "glTF node transform is singular or produced invalid vertex data";
                     mesh = {};
                     return false;
                 }
