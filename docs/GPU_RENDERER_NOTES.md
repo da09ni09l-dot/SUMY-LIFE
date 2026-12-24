@@ -130,3 +130,20 @@ The declarations above were checked against the repository's exact SDL
 create mesh buffers or issue indexed mesh draws. Resource ownership,
 staging-buffer lifetime, vertex shader inputs, and a runtime GPU smoke test
 remain implementation work.
+
+
+## glTF geometry diagnostic
+
+The application accepts `--gpu-model-test <path-to-file.gltf>` as an opt-in
+diagnostic. It loads triangle geometry through `GltfAssetLoader`, computes
+the mesh bounds, recenters and scales positions into the current diagnostic
+clip-space view, then sends the resulting vertex/index arrays through
+`GpuDeviceContext::uploadMesh` and indexed drawing.
+
+This confirms that the CPU glTF geometry loader is connected to the GPU mesh
+upload/draw path at build and test level. It is not yet a general glTF scene
+renderer: node hierarchy and node transforms, cameras, materials, textures,
+multiple scene instances, and the regular world renderer are not integrated.
+The normal application launch remains on the software-projected fallback.
+Windows CI build and CTest passed in run 51592151605. Physical GPU runtime
+validation is still outstanding.
