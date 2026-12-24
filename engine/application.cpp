@@ -34,11 +34,12 @@ int Application::run() {
     }
 
     SDL_SetRenderVSync(renderer, 1);
-    std::cout << "SUMY-LIFE engine v0.2.0 started. Press Escape to exit.\n";
+    std::cout << "SUMY-LIFE prototype. WASD move, arrows/QE look, Space/Ctrl fly, Escape quit.\n";
 
     SceneRenderer scene;
     bool running = true;
-    auto fpsStart = std::chrono::steady_clock::now();
+    auto previousFrame = std::chrono::steady_clock::now();
+    auto fpsStart = previousFrame;
     unsigned int frames = 0;
 
     while (running) {
@@ -51,17 +52,21 @@ int Application::run() {
             }
         }
 
+        const auto now = std::chrono::steady_clock::now();
+        const float deltaSeconds = std::chrono::duration<float>(now - previousFrame).count();
+        previousFrame = now;
+        scene.update(deltaSeconds, SDL_GetKeyboardState(nullptr));
+
         int width = 0;
         int height = 0;
         SDL_GetWindowSizeInPixels(window, &width, &height);
         scene.render(renderer, width, height);
         ++frames;
 
-        const auto now = std::chrono::steady_clock::now();
         const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - fpsStart);
         if (elapsed.count() >= 1) {
             const auto fps = frames / static_cast<unsigned int>(elapsed.count());
-            const std::string windowTitle = std::string(title_) + " | FPS: " + std::to_string(fps);
+            const std::string windowTitle = std::string(title_) + " | 3D city prototype | FPS: " + std::to_string(fps);
             SDL_SetWindowTitle(window, windowTitle.c_str());
             frames = 0;
             fpsStart = now;
