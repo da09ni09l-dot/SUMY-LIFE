@@ -88,7 +88,7 @@ vertex-ID triangle diagnostic:
   transforms, camera matrices, material/texture binding, scene integration,
   and physical-GPU runtime validation remain outstanding.
 
-The mesh path uses the SDL 3.2.10 API contract recorded above. Keep transfer
+The mesh path compiled successfully in Windows CI run 51591382329, including DXC shader compilation and CTest. This is compile/test verification only; the diagnostic still needs a physical-GPU runtime smoke test. The mesh path uses the SDL 3.2.10 API contract recorded above. Keep transfer
 buffers alive until the copy submission has completed; do not create or upload
 mesh buffers every frame. Replace existing mesh resources only after prior
 GPU work has been synchronized.
