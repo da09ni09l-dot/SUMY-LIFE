@@ -147,3 +147,19 @@ multiple scene instances, and the regular world renderer are not integrated.
 The normal application launch remains on the software-projected fallback.
 Windows CI build and CTest passed in run 51592151605. Physical GPU runtime
 validation is still outstanding.
+
+
+## Perspective projection in the glTF diagnostic
+
+The `--gpu-model-test` path now supplies a row-major model-view-projection
+matrix through the vertex uniform slot. The diagnostic matrix uses a
+right-handed, Y-up camera looking down -Z, a perspective vertical field of
+view, near/far clipping planes, and the current window aspect ratio. The
+vertex shader declares the matrix as `row_major` to make the CPU/shader
+layout explicit.
+
+This is still a diagnostic camera, not the gameplay camera system. glTF node
+and scene transforms, camera entities imported from glTF, material/texture
+binding, and rendering into the regular city scene remain outstanding.
+Windows CI build and CTest passed in run 51593752188:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51593752188
