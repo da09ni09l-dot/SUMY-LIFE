@@ -23,6 +23,7 @@ Milestones are complete only after code and a reproducible check exist in the re
 
 ## Milestone 2 — GPU renderer foundation
 - [x] Review SDL3 GPU API and supported backend requirements
+- [x] Add isolated SDL GPU device/window lifecycle scaffolding (CI verification pending)
 - [ ] Add a renderer backend interface separating scene rendering from SDL platform setup
 - [ ] Create and validate a minimal GPU device and swapchain
 - [ ] Add depth-buffered triangle rendering
