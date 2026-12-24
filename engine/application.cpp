@@ -47,6 +47,8 @@ int Application::run() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                scene.look(event.motion.xrel, event.motion.yrel);
             } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
                 running = false;
             }
