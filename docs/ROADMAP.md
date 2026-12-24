@@ -9,12 +9,16 @@ Milestones are complete only after code and a reproducible check exist in the re
 - [x] Add initial Sumy world configuration
 - [ ] Verify build on Windows and Linux
 
-## Milestone 1 — Minimal playable foundation
-- [ ] Window creation and event loop
-- [ ] Keyboard and mouse input
-- [ ] Frame timing and frame-rate display
-- [ ] Basic 3D camera
-- [ ] Simple ground plane and test scene
+## Milestone 1 — Window and first scene
+- [x] SDL3 window creation
+- [x] Main event loop and close handling
+- [x] Escape key handling
+- [x] Frame counter and FPS display in window title
+- [x] Initial renderer interface and placeholder street scene (2D only)
+- [ ] Mouse input and camera controls
+- [ ] Real 3D renderer and camera
+- [ ] 3D ground plane and test scene
+- [ ] Verify build through CI and fix platform issues
 
 ## Milestone 2 — World pipeline
 - [ ] glTF model loading
