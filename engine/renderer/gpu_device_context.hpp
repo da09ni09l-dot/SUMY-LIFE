@@ -36,7 +36,7 @@ public:
     [[nodiscard]] const std::string& lastError() const noexcept;
 
 private:
-    bool renderFrame(float red, float green, float blue, bool drawTriangle);
+    bool renderFrame(float red, float green, float blue, bool drawTriangle, bool drawMesh);
     bool createTrianglePipeline(SDL_GPUTextureFormat colorFormat);
     bool createMeshPipeline(SDL_GPUTextureFormat colorFormat);
 
@@ -49,6 +49,7 @@ private:
     SDL_GPUBuffer* meshIndexBuffer_{nullptr};
     Uint32 meshIndexCount_{0};
     SDL_GPUTextureFormat pipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
+    SDL_GPUTextureFormat meshPipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
     Uint32 depthWidth_{0};
     Uint32 depthHeight_{0};
     std::string lastError_;
