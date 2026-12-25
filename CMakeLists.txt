@@ -23,7 +23,7 @@ FetchContent_MakeAvailable(SDL3)
 FetchContent_Declare(
     stb_image
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG 013ac3beddff3dbffafd5177e7972067cd2b5083
+    GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7
     GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(stb_image)
