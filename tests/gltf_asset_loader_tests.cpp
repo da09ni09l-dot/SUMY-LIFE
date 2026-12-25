@@ -1,4 +1,5 @@
 #include "engine/assets/gltf_asset_loader.hpp"
+#include "engine/assets/image_decoder.hpp"
 
 #include <cmath>
 #include <filesystem>
