@@ -33,6 +33,12 @@ struct GltfMeshData {
     std::vector<GltfPrimitiveRange> primitives;
 };
 
+struct GltfImageData {
+    std::string mimeType;
+    std::string sourceUri;
+    std::vector<std::uint8_t> encodedBytes;
+};
+
 struct GltfMaterial {
     float baseColorFactor[4]{1.0F, 1.0F, 1.0F, 1.0F};
     float metallicFactor{1.0F};
@@ -52,6 +58,7 @@ struct GltfSceneData {
     std::vector<GltfMeshData> meshes;
     std::vector<GltfMeshInstance> instances;
     std::vector<GltfMaterial> materials;
+    std::vector<GltfImageData> images;
 };
 
 // Reads glTF 2.0 geometry once per source mesh. Scene instances retain transforms
