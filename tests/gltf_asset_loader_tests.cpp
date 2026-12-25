@@ -31,11 +31,14 @@ const std::string fixture = R"GLTF({
     "indices": 3,
     "material": 0
   }]}],
+  "images": [{"uri": "data:image/png;base64,AQIDBA=="}],
+  "textures": [{"source": 0}],
   "materials": [{
     "pbrMetallicRoughness": {
       "baseColorFactor": [0.8, 0.4, 0.2, 1.0],
       "metallicFactor": 0.25,
-      "roughnessFactor": 0.6
+      "roughnessFactor": 0.6,
+      "baseColorTexture": {"index": 0}
     }
   }]
 })GLTF";
@@ -115,6 +118,10 @@ int main() {
     std::filesystem::remove(instancedPath);
     if (scene.meshes.size() != 1 || scene.instances.size() != 2 ||
         scene.materials.size() != 1 ||
+        scene.images.size() != 1 ||
+        scene.images[0].mimeType != "image/png" ||
+        scene.images[0].encodedBytes != std::vector<std::uint8_t>({1, 2, 3, 4}) ||
+        scene.materials[0].baseColorImageIndex != 0 ||
         std::abs(scene.materials[0].baseColorFactor[0] - 0.8F) > 0.001F ||
         std::abs(scene.materials[0].baseColorFactor[1] - 0.4F) > 0.001F ||
         std::abs(scene.materials[0].metallicFactor - 0.25F) > 0.001F ||
