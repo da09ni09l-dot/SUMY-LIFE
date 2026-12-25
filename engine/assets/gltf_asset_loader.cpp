@@ -94,6 +94,16 @@ bool decodeDataUri(const std::string& uri, GltfImageData& image, std::string& er
     return true;
 }
 
+std::string inferImageMimeType(const std::filesystem::path& path) {
+    std::string extension = path.extension().string();
+    for (char& ch : extension) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (extension == ".png") return "image/png";
+    if (extension == ".jpg" || extension == ".jpeg") return "image/jpeg";
+    if (extension == ".webp") return "image/webp";
+    if (extension == ".ktx2") return "image/ktx2";
+    return {};
+}
+
 bool loadImage(const cgltf_image& source, const std::filesystem::path& assetPath,
                const cgltf_data& asset, GltfImageData& image, std::string& error) {
     image = {};
@@ -108,6 +118,7 @@ bool loadImage(const cgltf_image& source, const std::filesystem::path& assetPath
             return false;
         }
         image.encodedBytes.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        image.mimeType = inferImageMimeType(imagePath);
         if (image.encodedBytes.empty()) {
             error = "External glTF image is empty: " + imagePath.string();
             return false;
