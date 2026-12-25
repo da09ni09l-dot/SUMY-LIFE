@@ -4,6 +4,7 @@
 #include "engine/assets/gltf_asset_loader.hpp"
 
 #include <cmath>
+#include <cctype>
 #include <fstream>
 #include <iterator>
 #include <limits>
