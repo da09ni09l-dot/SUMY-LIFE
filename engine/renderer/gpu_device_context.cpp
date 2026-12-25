@@ -248,6 +248,12 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
             lastError_ = "GPU scene instance references a missing mesh";
             return false;
         }
+        for (const float component : instance.worldTransform) {
+            if (!std::isfinite(component)) {
+                lastError_ = "GPU scene instance transform contains a non-finite value";
+                return false;
+            }
+        }
     }
     if (!uploadMesh(combined)) return false;
     sceneMeshRanges_ = std::move(ranges);
