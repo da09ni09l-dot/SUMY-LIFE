@@ -21,9 +21,24 @@ struct GltfVertex {
     float texcoord[2]{};
 };
 
+struct GltfPrimitiveRange {
+    std::uint32_t firstIndex{};
+    std::uint32_t indexCount{};
+    std::int32_t materialIndex{-1};
+};
+
 struct GltfMeshData {
     std::vector<GltfVertex> vertices;
     std::vector<std::uint32_t> indices;
+    std::vector<GltfPrimitiveRange> primitives;
+};
+
+struct GltfMaterial {
+    float baseColorFactor[4]{1.0F, 1.0F, 1.0F, 1.0F};
+    float metallicFactor{1.0F};
+    float roughnessFactor{1.0F};
+    // Index into GltfSceneData::images; -1 means no base-color image.
+    std::int32_t baseColorImageIndex{-1};
 };
 
 // A scene instance references shared geometry and carries its own glTF world transform.
@@ -36,6 +51,7 @@ struct GltfMeshInstance {
 struct GltfSceneData {
     std::vector<GltfMeshData> meshes;
     std::vector<GltfMeshInstance> instances;
+    std::vector<GltfMaterial> materials;
 };
 
 // Reads glTF 2.0 geometry once per source mesh. Scene instances retain transforms
