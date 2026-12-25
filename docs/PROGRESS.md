@@ -1,6 +1,6 @@
 # Development Progress
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 ## Completed milestone: Window and first 3D scene
 
@@ -31,7 +31,7 @@ Updated: 2026-12-24
 - [x] Add GPU resource cleanup and depth-target resize handling (compile-verified)
 - [x] Preserve the current renderer as a fallback during transition
 
-GPU diagnostics: `--gpu-triangle-test` exercises the vertex-ID triangle; `--gpu-mesh-test` exercises staging upload, vertex/index buffers, and indexed drawing. The normal launch continues to use the software-projected renderer fallback. Shader build outputs are generated when DXC is available; the Windows CI workflow installs DXC.
+GPU diagnostics: `--gpu-triangle-test` exercises the vertex-ID triangle; `--gpu-mesh-test` exercises staging upload, vertex/index buffers, and indexed drawing; `--gpu-scene-test <path-to-file.gltf>` loads a glTF scene, uploads shared mesh geometry once, and submits indexed draws for its transformed instances. Scene transforms are rejected if any matrix component is non-finite. The scene diagnostic is Windows CI build-verified (run 51735806134, Build and CTest succeeded), but has not been run on a physical GPU. The normal launch continues to use the software-projected renderer fallback. Shader build outputs are generated when DXC is available; the Windows CI workflow installs DXC.
 
 Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's pinned SDL 3.2.10 API and avoid newer 3.6-only calls.
 
@@ -41,7 +41,7 @@ Technical notes: docs/GPU_RENDERER_NOTES.md. The notes target the repository's p
 
 Regression coverage includes nested parent/child translations and a non-uniform node-scale case that checks the transformed normal direction. The latest Windows CI run, 51626414986, completed successfully, including Build and CTest.
 
-The SDL GPU path has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, indexed draw submission, and a vertex-stage model-view-projection uniform slot supplied with a perspective projection matrix and window aspect ratio in the diagnostic model path. `--gpu-mesh-test` uploads a synthetic indexed triangle. `--gpu-model-test <path-to-file.gltf>` loads glTF triangle geometry, applies scene-node transforms, normalizes its bounds into the diagnostic view, uploads it, and submits indexed drawing. This remains a geometry smoke test: material/texture support, full glTF scene features, gameplay camera integration, and regular city-scene integration remain future work. Runtime validation on a physical GPU is still pending. The normal game launch still uses the software-projected box prototype.
+The SDL GPU path has vertex/index buffer creation, staging-buffer upload, a vertex-input graphics pipeline, indexed draw submission, and a vertex-stage model-view-projection uniform slot supplied with a perspective projection matrix and window aspect ratio. `uploadScene()` packs unique mesh geometry into shared GPU buffers and retains per-mesh index ranges plus per-instance transforms; `renderSceneFrame()` draws each instance with its own MVP matrix. The `--gpu-scene-test <path-to-file.gltf>` diagnostic loads the selected glTF scene, computes/normalizes its combined bounds, uploads it and submits per-instance indexed draws. Scene upload rejects non-finite instance matrices. `--gpu-mesh-test` uploads a synthetic indexed triangle. `--gpu-model-test <path-to-file.gltf>` loads glTF triangle geometry, applies scene-node transforms, normalizes its bounds into the diagnostic view, uploads it, and submits indexed drawing. This remains a geometry smoke test: material/texture support, full glTF scene features, gameplay camera integration, and regular city-scene integration remain future work. Windows CI run 51735806134 completed successfully: configure, build, DXC shader compilation, and CTest all passed after the scene diagnostic and non-finite-transform validation were added. Runtime validation on a physical GPU is still pending. Materials, textures, full glTF features, gameplay camera integration, and regular city-scene integration remain future work. The normal game launch still uses the software-projected box prototype.
 
 ## Current prototype controls
 
@@ -66,8 +66,8 @@ The current normal 3D prototype transforms simple box geometry into screen-space
 
 ## Verification
 
-Latest relevant Windows CI run for glTF scene-node transforms and non-uniform-scale normal regression coverage succeeded:
-https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51626414986
+Latest Windows CI run for the GPU glTF scene diagnostic and transform validation succeeded:
+https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51735806134
 
 The run completed Windows configuration, build, DXC shader compilation, and CTest successfully. This verifies compilation and automated CPU-side tests in the configured Windows CI environment. It does not confirm GPU runtime behavior on the target laptop or Linux compatibility.
 
