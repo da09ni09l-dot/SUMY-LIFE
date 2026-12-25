@@ -19,6 +19,18 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3)
 
+# stb_image is pinned to a known revision and used only for CPU-side glTF image decoding.
+FetchContent_Declare(
+    stb_image
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 013ac3beddff3dbffafd5177e7972067cd2b5083
+    GIT_SHALLOW TRUE
+)
+FetchContent_GetProperties(stb_image)
+if(NOT stb_image_POPULATED)
+    FetchContent_Populate(stb_image)
+endif()
+
 # cgltf is a small, single-header glTF 2.0 parser used by the world asset pipeline.
 FetchContent_Declare(
     cgltf
@@ -38,9 +50,10 @@ add_executable(sumy_life
     engine/renderer/software_scene_backend.cpp
     engine/renderer/gpu_device_context.cpp
     engine/assets/gltf_asset_loader.cpp
+    engine/assets/image_decoder.cpp
 )
 
-target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
+target_include_directories(sumy_life PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR} ${stb_image_SOURCE_DIR})
 target_link_libraries(sumy_life PRIVATE SDL3::SDL3-static)
 
 include(CTest)
@@ -48,10 +61,12 @@ if(BUILD_TESTING)
     add_executable(sumy_asset_tests
         tests/gltf_asset_loader_tests.cpp
         engine/assets/gltf_asset_loader.cpp
+        engine/assets/image_decoder.cpp
     )
     target_include_directories(sumy_asset_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${cgltf_SOURCE_DIR}
+        ${stb_image_SOURCE_DIR}
     )
     if(MSVC)
         target_compile_options(sumy_asset_tests PRIVATE /W4 /permissive-)
