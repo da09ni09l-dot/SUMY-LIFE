@@ -4,6 +4,8 @@
 #include "engine/assets/gltf_asset_loader.hpp"
 
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <unordered_map>
 #include <utility>
@@ -39,6 +41,93 @@ bool parseAsset(const std::filesystem::path& path, ParsedAsset& asset,
     if (validation != cgltf_result_success) {
         error = "glTF validation failed (cgltf result " +
                 std::to_string(static_cast<int>(validation)) + ")";
+        return false;
+    }
+    return true;
+}
+
+int base64Value(const unsigned char value) {
+    if (value >= 'A' && value <= 'Z') return value - 'A';
+    if (value >= 'a' && value <= 'z') return value - 'a' + 26;
+    if (value >= '0' && value <= '9') return value - '0' + 52;
+    if (value == '+') return 62;
+    if (value == '/') return 63;
+    return -1;
+}
+
+bool decodeDataUri(const std::string& uri, GltfImageData& image, std::string& error) {
+    const std::size_t comma = uri.find(',');
+    if (comma == std::string::npos || uri.rfind("data:", 0) != 0) {
+        error = "glTF image data URI is malformed";
+        return false;
+    }
+    const std::string metadata = uri.substr(5, comma - 5);
+    image.mimeType = metadata.substr(0, metadata.find(';'));
+    const bool isBase64 = metadata.find(";base64") != std::string::npos;
+    const std::string payload = uri.substr(comma + 1);
+    if (!isBase64) {
+        error = "Non-base64 glTF image data URIs are not supported yet";
+        return false;
+    }
+    unsigned int accumulator = 0;
+    int bits = 0;
+    bool padding = false;
+    for (const unsigned char ch : payload) {
+        if (ch == '=') { padding = true; continue; }
+        const int value = base64Value(ch);
+        if (value < 0 || padding) {
+            if (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') continue;
+            error = "glTF image data URI contains invalid base64";
+            return false;
+        }
+        accumulator = (accumulator << 6U) | static_cast<unsigned int>(value);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            image.encodedBytes.push_back(static_cast<std::uint8_t>((accumulator >> bits) & 0xffU));
+        }
+    }
+    if (image.encodedBytes.empty()) {
+        error = "glTF image data URI contains no image bytes";
+        return false;
+    }
+    return true;
+}
+
+bool loadImage(const cgltf_image& source, const std::filesystem::path& assetPath,
+               const cgltf_data& asset, GltfImageData& image, std::string& error) {
+    image = {};
+    if (source.uri != nullptr) {
+        image.sourceUri = source.uri;
+        if (image.sourceUri.rfind("data:", 0) == 0)
+            return decodeDataUri(image.sourceUri, image, error);
+        const std::filesystem::path imagePath = assetPath.parent_path() / std::filesystem::path(image.sourceUri);
+        std::ifstream input(imagePath, std::ios::binary);
+        if (!input) {
+            error = "Unable to open external glTF image: " + imagePath.string();
+            return false;
+        }
+        image.encodedBytes.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        if (image.encodedBytes.empty()) {
+            error = "External glTF image is empty: " + imagePath.string();
+            return false;
+        }
+    } else if (source.buffer_view != nullptr) {
+        const cgltf_buffer_view& view = *source.buffer_view;
+        if (view.buffer == nullptr || view.buffer->data == nullptr ||
+            view.offset > view.buffer->size || view.size > view.buffer->size - view.offset) {
+            error = "glTF image bufferView references unavailable or out-of-range buffer data";
+            return false;
+        }
+        const auto* begin = static_cast<const std::uint8_t*>(view.buffer->data) + view.offset;
+        image.encodedBytes.assign(begin, begin + view.size);
+    } else {
+        error = "glTF image has neither a URI nor a bufferView";
+        return false;
+    }
+    if (source.mime_type != nullptr) image.mimeType = source.mime_type;
+    if (image.encodedBytes.empty()) {
+        error = "glTF image has no encoded bytes";
         return false;
     }
     return true;
@@ -173,6 +262,16 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
     ParsedAsset asset;
     if (!parseAsset(path,asset,error)) return false;
 
+    scene.images.reserve(asset.data->images_count);
+    for (cgltf_size i = 0; i < asset.data->images_count; ++i) {
+        GltfImageData image;
+        if (!loadImage(asset.data->images[i], path, *asset.data, image, error)) {
+            scene = {};
+            return false;
+        }
+        scene.images.push_back(std::move(image));
+    }
+
     scene.materials.reserve(asset.data->materials_count);
     for (cgltf_size i=0;i<asset.data->materials_count;++i) {
         const cgltf_material& source=asset.data->materials[i];
@@ -185,9 +284,11 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
             material.roughnessFactor=pbr.roughness_factor;
             if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image) {
                 const cgltf_image* image=pbr.base_color_texture.texture->image;
-                if (image>=asset.data->images &&
-                    image<asset.data->images+asset.data->images_count) {
-                    material.baseColorImageIndex=static_cast<std::int32_t>(image-asset.data->images);
+                for (cgltf_size imageIndex = 0; imageIndex < asset.data->images_count; ++imageIndex) {
+                    if (image == &asset.data->images[imageIndex]) {
+                        material.baseColorImageIndex = static_cast<std::int32_t>(imageIndex);
+                        break;
+                    }
                 }
             }
         }
