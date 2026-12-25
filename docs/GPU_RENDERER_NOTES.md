@@ -163,3 +163,19 @@ and scene transforms, camera entities imported from glTF, material/texture
 binding, and rendering into the regular city scene remain outstanding.
 Windows CI build and CTest passed in run 51593752188:
 https://github.com/da09ni09l-dot/SUMY-LIFE/actions/runs/51593752188
+
+
+## glTF material metadata foundation
+
+The CPU scene loader now preserves a material range for each glTF triangle
+primitive (firstIndex, indexCount, and materialIndex) instead of losing
+the primitive-to-material relationship when geometry is combined. It also
+copies the glTF metallic-roughness material's base-color factor, metallic
+factor, roughness factor, and the source image index referenced by the
+base-color texture into GltfSceneData.
+
+A regression fixture checks the material factors and primitive range mapping.
+This is metadata extraction only: image bytes are not decoded, GPU textures
+are not created or bound, and the mesh shader still does not implement PBR
+lighting. The regular game renderer remains on its software fallback. The
+new code and test are committed; CI verification is pending.
