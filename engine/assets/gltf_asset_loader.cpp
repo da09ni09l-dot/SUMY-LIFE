@@ -70,7 +70,7 @@ bool transformVertex(GltfVertex& vertex, const float* m) {
     return finiteVertex(vertex);
 }
 
-bool extractMesh(const cgltf_mesh& source, GltfMeshData& mesh, std::string& error) {
+bool extractMesh(const cgltf_mesh& source, const cgltf_data& asset, GltfMeshData& mesh, std::string& error) {
     mesh = {};
     for (cgltf_size primitiveIndex=0; primitiveIndex<source.primitives_count; ++primitiveIndex) {
         const cgltf_primitive& primitive=source.primitives[primitiveIndex];
@@ -105,6 +105,11 @@ bool extractMesh(const cgltf_mesh& source, GltfMeshData& mesh, std::string& erro
             return false;
         }
         const std::uint32_t vertexBase=static_cast<std::uint32_t>(mesh.vertices.size());
+        if (mesh.indices.size() > std::numeric_limits<std::uint32_t>::max()) {
+            error="glTF primitive index offset exceeds 32-bit indexing";
+            return false;
+        }
+        const std::uint32_t firstIndex=static_cast<std::uint32_t>(mesh.indices.size());
         for (cgltf_size v=0; v<positions->count; ++v) {
             GltfVertex vertex{};
             if (!cgltf_accessor_read_float(positions,v,vertex.position,3) ||
@@ -134,6 +139,13 @@ bool extractMesh(const cgltf_mesh& source, GltfMeshData& mesh, std::string& erro
             for (cgltf_size k=0; k<positions->count; ++k)
                 mesh.indices.push_back(vertexBase+static_cast<std::uint32_t>(k));
         }
+        const std::size_t primitiveIndexCount=mesh.indices.size()-firstIndex;
+        if (primitiveIndexCount==0 || primitiveIndexCount>std::numeric_limits<std::uint32_t>::max()) {
+            error="glTF primitive has an invalid index count";
+            return false;
+        }
+        mesh.primitives.push_back({firstIndex, static_cast<std::uint32_t>(primitiveIndexCount),
+                                   primitive.material ? static_cast<std::int32_t>(primitive.material - asset.materials) : -1});
     }
     if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size()%3!=0) {
         error="glTF mesh contains no complete triangle geometry";
@@ -161,6 +173,27 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
     ParsedAsset asset;
     if (!parseAsset(path,asset,error)) return false;
 
+    scene.materials.reserve(asset.data->materials_count);
+    for (cgltf_size i=0;i<asset.data->materials_count;++i) {
+        const cgltf_material& source=asset.data->materials[i];
+        GltfMaterial material{};
+        if (source.has_pbr_metallic_roughness) {
+            const cgltf_pbr_metallic_roughness& pbr=source.pbr_metallic_roughness;
+            for (std::size_t channel=0;channel<4;++channel)
+                material.baseColorFactor[channel]=pbr.base_color_factor[channel];
+            material.metallicFactor=pbr.metallic_factor;
+            material.roughnessFactor=pbr.roughness_factor;
+            if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image) {
+                const cgltf_image* image=pbr.base_color_texture.texture->image;
+                if (image>=asset.data->images &&
+                    image<asset.data->images+asset.data->images_count) {
+                    material.baseColorImageIndex=static_cast<std::int32_t>(image-asset.data->images);
+                }
+            }
+        }
+        scene.materials.push_back(material);
+    }
+
     std::unordered_map<const cgltf_mesh*,std::uint32_t> meshLookup;
     const auto addInstance = [&](const cgltf_mesh* source, const float* transform) -> bool {
         if (!source) return true;
@@ -172,7 +205,7 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
                 return false;
             }
             GltfMeshData geometry;
-            if (!extractMesh(*source,geometry,error)) return false;
+            if (!extractMesh(*source,*asset.data,geometry,error)) return false;
             meshIndex=static_cast<std::uint32_t>(scene.meshes.size());
             scene.meshes.push_back(std::move(geometry));
             meshLookup.emplace(source,meshIndex);
