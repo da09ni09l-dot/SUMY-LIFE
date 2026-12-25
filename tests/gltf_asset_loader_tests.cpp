@@ -232,6 +232,28 @@ int main() {
         return 6;
     }
 
-    std::cout << "glTF geometry tests passed: valid indexed mesh and malformed attribute rejection\n";
+    // Decode a known-good 1x1 RGBA PNG and reject corrupt image bytes.
+    const std::vector<std::uint8_t> tinyPng = {
+        137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,
+        0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,
+        0,0,0,13,73,68,65,84,120,156,99,248,207,192,240,31,
+        0,5,0,1,255,137,153,61,29,0,0,0,0,73,69,78,68,174,66,96,130
+    };
+    sumy::DecodedImage decoded;
+    error.clear();
+    if (!sumy::decodeImageRgba8(tinyPng, decoded, error) ||
+        decoded.width != 1 || decoded.height != 1 ||
+        decoded.rgba != std::vector<std::uint8_t>({255, 0, 0, 255})) {
+        std::cerr << "Valid PNG decode failed: " << error << '\n';
+        return 18;
+    }
+    error.clear();
+    if (sumy::decodeImageRgba8(std::vector<std::uint8_t>({1, 2, 3, 4}), decoded, error) ||
+        decoded.width != 0 || decoded.height != 0 || !decoded.rgba.empty() || error.empty()) {
+        std::cerr << "Corrupt image data was not rejected cleanly\n";
+        return 19;
+    }
+
+        std::cout << "glTF geometry and image decoder tests passed\n";
     return 0;
 }
