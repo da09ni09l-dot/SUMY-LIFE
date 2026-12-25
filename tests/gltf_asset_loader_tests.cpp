@@ -28,8 +28,16 @@ const std::string fixture = R"GLTF({
   "scene": 0,
   "meshes": [{"primitives": [{
     "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
-    "indices": 3
-  }]}]
+    "indices": 3,
+    "material": 0
+  }]}],
+  "materials": [{
+    "pbrMetallicRoughness": {
+      "baseColorFactor": [0.8, 0.4, 0.2, 1.0],
+      "metallicFactor": 0.25,
+      "roughnessFactor": 0.6
+    }
+  }]
 })GLTF";
 
 bool writeFixture(const std::filesystem::path& path, const std::string& document) {
@@ -106,12 +114,21 @@ int main() {
     }
     std::filesystem::remove(instancedPath);
     if (scene.meshes.size() != 1 || scene.instances.size() != 2 ||
+        scene.materials.size() != 1 ||
+        std::abs(scene.materials[0].baseColorFactor[0] - 0.8F) > 0.001F ||
+        std::abs(scene.materials[0].baseColorFactor[1] - 0.4F) > 0.001F ||
+        std::abs(scene.materials[0].metallicFactor - 0.25F) > 0.001F ||
+        std::abs(scene.materials[0].roughnessFactor - 0.6F) > 0.001F ||
+        scene.meshes[0].primitives.size() != 1 ||
+        scene.meshes[0].primitives[0].materialIndex != 0 ||
+        scene.meshes[0].primitives[0].firstIndex != 0 ||
+        scene.meshes[0].primitives[0].indexCount != 3 ||
         scene.instances[0].meshIndex != scene.instances[1].meshIndex ||
         scene.meshes[0].vertices.size() != 3 || scene.meshes[0].indices.size() != 3 ||
         std::abs(scene.instances[0].worldTransform[12] - 2.0F) > 0.001F ||
         std::abs(scene.instances[0].worldTransform[13] - 3.0F) > 0.001F ||
         std::abs(scene.instances[1].worldTransform[14] - 4.0F) > 0.001F) {
-        std::cerr << "glTF repeated mesh instances did not share geometry and preserve transforms\n";
+        std::cerr << "glTF scene material, primitive range, or shared-instance data was incorrect\n";
         return 8;
     }
 
