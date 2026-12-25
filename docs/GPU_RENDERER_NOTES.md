@@ -179,3 +179,8 @@ This is metadata extraction only: image bytes are not decoded, GPU textures
 are not created or bound, and the mesh shader still does not implement PBR
 lighting. The regular game renderer remains on its software fallback. The
 new code and test are committed; CI verification is pending.
+
+
+## glTF encoded image payloads
+
+The CPU loader now extracts image payload bytes from the three common glTF storage forms: base64 data URIs, external files resolved relative to the glTF document, and bufferView-backed images. The scene data retains MIME type, source URI (when present), and encoded bytes; PBR materials continue to reference the corresponding scene image index. The automated fixture currently verifies a base64-embedded image and its material link. This does not yet decode PNG/JPEG/WebP pixels, upload an SDL GPU texture, bind a sampler, or sample a texture in the shader. Non-base64 data URIs are explicitly rejected for now. External image files and bufferView payloads are implemented but need dedicated regression fixtures.
