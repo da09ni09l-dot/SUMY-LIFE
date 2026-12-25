@@ -139,6 +139,56 @@ int main() {
         return 8;
     }
 
+    // External URI image files are resolved relative to the glTF document.
+    const auto externalImagePath = directory / "sumy_gltf_test_texture.png";
+    {
+        std::ofstream imageFile(externalImagePath, std::ios::binary);
+        const char bytes[] = {5, 6, 7, 8};
+        imageFile.write(bytes, sizeof(bytes));
+    }
+    std::string externalFixture = fixture;
+    externalFixture.replace(externalFixture.find("data:image/png;base64,AQIDBA=="),
+                            std::string("data:image/png;base64,AQIDBA==").size(),
+                            externalImagePath.filename().string());
+    const auto externalPath = directory / "sumy_gltf_loader_external_test.gltf";
+    if (!writeFixture(externalPath, externalFixture)) return 9;
+    sumy::GltfSceneData externalScene;
+    error.clear();
+    const bool externalLoaded = loader.loadScene(externalPath, externalScene, error);
+    std::filesystem::remove(externalPath);
+    std::filesystem::remove(externalImagePath);
+    if (!externalLoaded || externalScene.images.size() != 1 ||
+        externalScene.images[0].mimeType != "image/png" ||
+        externalScene.images[0].encodedBytes != std::vector<std::uint8_t>({5, 6, 7, 8})) {
+        std::cerr << "External glTF image extraction failed: " << error << '\n';
+        return 10;
+    }
+
+    // BufferView-backed images share the already-loaded glTF binary buffer.
+    std::string bufferViewFixture = fixture;
+    const std::string lastView = R"({"buffer": 0, "byteOffset": 96, "byteLength": 6})";
+    const auto lastViewPosition = bufferViewFixture.find(lastView);
+    if (lastViewPosition == std::string::npos) return 11;
+    bufferViewFixture.replace(lastViewPosition, lastView.size(),
+        lastView + R"(, {"buffer": 0, "byteOffset": 0, "byteLength": 4})");
+    const std::string dataImage = R"({"uri": "data:image/png;base64,AQIDBA=="})";
+    const auto dataImagePosition = bufferViewFixture.find(dataImage);
+    if (dataImagePosition == std::string::npos) return 12;
+    bufferViewFixture.replace(dataImagePosition, dataImage.size(),
+        R"({"bufferView": 4, "mimeType": "image/png"})");
+    const auto bufferViewPath = directory / "sumy_gltf_loader_buffer_view_test.gltf";
+    if (!writeFixture(bufferViewPath, bufferViewFixture)) return 13;
+    sumy::GltfSceneData bufferViewScene;
+    error.clear();
+    const bool bufferViewLoaded = loader.loadScene(bufferViewPath, bufferViewScene, error);
+    std::filesystem::remove(bufferViewPath);
+    if (!bufferViewLoaded || bufferViewScene.images.size() != 1 ||
+        bufferViewScene.images[0].mimeType != "image/png" ||
+        bufferViewScene.images[0].encodedBytes.size() != 4) {
+        std::cerr << "BufferView glTF image extraction failed: " << error << '\n';
+        return 14;
+    }
+
     std::string malformed = fixture;
     const std::string normalAccessor = R"("bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3")";
     const auto accessorPosition = malformed.find(normalAccessor);
