@@ -26,10 +26,7 @@ FetchContent_Declare(
     GIT_TAG 013ac3beddff3dbffafd5177e7972067cd2b5083
     GIT_SHALLOW TRUE
 )
-FetchContent_GetProperties(stb_image)
-if(NOT stb_image_POPULATED)
-    FetchContent_Populate(stb_image)
-endif()
+FetchContent_MakeAvailable(stb_image)
 
 # cgltf is a small, single-header glTF 2.0 parser used by the world asset pipeline.
 FetchContent_Declare(
