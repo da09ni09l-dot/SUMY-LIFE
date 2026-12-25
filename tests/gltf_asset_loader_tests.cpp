@@ -189,6 +189,24 @@ int main() {
         return 14;
     }
 
+    // Invalid base64 padding must be rejected and must not leave partial image bytes.
+    std::string invalidImageFixture = fixture;
+    const std::string validImageUri = "data:image/png;base64,AQIDBA==";
+    const auto imageUriPosition = invalidImageFixture.find(validImageUri);
+    if (imageUriPosition == std::string::npos) return 15;
+    invalidImageFixture.replace(imageUriPosition, validImageUri.size(),
+                                "data:image/png;base64,AQ=DBA==");
+    const auto invalidImagePath = directory / "sumy_gltf_loader_invalid_image_test.gltf";
+    if (!writeFixture(invalidImagePath, invalidImageFixture)) return 16;
+    sumy::GltfSceneData invalidImageScene;
+    error.clear();
+    const bool invalidImageAccepted = loader.loadScene(invalidImagePath, invalidImageScene, error);
+    std::filesystem::remove(invalidImagePath);
+    if (invalidImageAccepted || !invalidImageScene.images.empty() || error.empty()) {
+        std::cerr << "Malformed glTF image base64 was not rejected cleanly: " << error << '\\n';
+        return 17;
+    }
+
     std::string malformed = fixture;
     const std::string normalAccessor = R"("bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3")";
     const auto accessorPosition = malformed.find(normalAccessor);
