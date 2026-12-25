@@ -74,3 +74,8 @@ The run completed Windows configuration, build, DXC shader compilation, and CTes
 ## Overall game status
 
 Early prototype only. There is no complete Sumy map, player character, drivable vehicle, interiors, or life-simulation gameplay yet.
+
+
+## glTF encoded image extraction
+
+The CPU scene loader now copies encoded glTF image payloads into `GltfSceneData::images`. It handles base64 data URIs, external image files relative to the glTF document, and image bufferViews. Each image retains its MIME type when supplied or embedded in a data URI, and materials retain the corresponding base-color image index. A regression fixture verifies embedded payload bytes and material-to-image linkage. This is encoded-byte extraction only: image formats are not decoded, GPU textures are not created, and the mesh shader does not sample textures. Windows CI verification is running for this change.
