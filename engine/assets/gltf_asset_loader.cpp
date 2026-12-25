@@ -64,29 +64,53 @@ bool decodeDataUri(const std::string& uri, GltfImageData& image, std::string& er
     }
     const std::string metadata = uri.substr(5, comma - 5);
     image.mimeType = metadata.substr(0, metadata.find(';'));
-    const bool isBase64 = metadata.find(";base64") != std::string::npos;
-    const std::string payload = uri.substr(comma + 1);
-    if (!isBase64) {
+    if (metadata.find(";base64") == std::string::npos) {
         error = "Non-base64 glTF image data URIs are not supported yet";
         return false;
     }
-    unsigned int accumulator = 0;
-    int bits = 0;
-    bool padding = false;
-    for (const unsigned char ch : payload) {
-        if (ch == '=') { padding = true; continue; }
-        const int value = base64Value(ch);
-        if (value < 0 || padding) {
-            if (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') continue;
-            error = "glTF image data URI contains invalid base64";
+
+    // Strip permitted ASCII whitespace, then validate the complete base64
+    // structure before emitting bytes. Padding is only legal in the final
+    // quartet and must be canonical.
+    std::string payload;
+    payload.reserve(uri.size() - comma - 1);
+    for (const unsigned char ch : uri.substr(comma + 1)) {
+        if (ch == '\\r' || ch == '\\n' || ch == ' ' || ch == '\\t') continue;
+        payload.push_back(static_cast<char>(ch));
+    }
+    if (payload.empty() || payload.size() % 4 != 0) {
+        error = "glTF image data URI has an invalid base64 length";
+        return false;
+    }
+
+    image.encodedBytes.clear();
+    image.encodedBytes.reserve((payload.size() / 4) * 3);
+    for (std::size_t offset = 0; offset < payload.size(); offset += 4) {
+        const bool finalQuartet = offset + 4 == payload.size();
+        const char c0 = payload[offset];
+        const char c1 = payload[offset + 1];
+        const char c2 = payload[offset + 2];
+        const char c3 = payload[offset + 3];
+        const int v0 = base64Value(static_cast<unsigned char>(c0));
+        const int v1 = base64Value(static_cast<unsigned char>(c1));
+        const int v2 = c2 == '=' ? 0 : base64Value(static_cast<unsigned char>(c2));
+        const int v3 = c3 == '=' ? 0 : base64Value(static_cast<unsigned char>(c3));
+        const bool pad2 = c2 == '=';
+        const bool pad1 = c3 == '=';
+        if (v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 ||
+            (pad2 && (!pad1 || !finalQuartet)) ||
+            (pad1 && !finalQuartet) ||
+            (pad2 && (v1 & 0x0f) != 0) ||
+            (!pad2 && pad1 && (v2 & 0x03) != 0)) {
+            error = "glTF image data URI contains invalid base64 or padding";
+            image.encodedBytes.clear();
             return false;
         }
-        accumulator = (accumulator << 6U) | static_cast<unsigned int>(value);
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            image.encodedBytes.push_back(static_cast<std::uint8_t>((accumulator >> bits) & 0xffU));
-        }
+        image.encodedBytes.push_back(static_cast<std::uint8_t>((v0 << 2) | (v1 >> 4)));
+        if (!pad2)
+            image.encodedBytes.push_back(static_cast<std::uint8_t>(((v1 & 0x0f) << 4) | (v2 >> 2)));
+        if (!pad1)
+            image.encodedBytes.push_back(static_cast<std::uint8_t>(((v2 & 0x03) << 6) | v3));
     }
     if (image.encodedBytes.empty()) {
         error = "glTF image data URI contains no image bytes";
