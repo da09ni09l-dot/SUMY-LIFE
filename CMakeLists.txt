@@ -35,10 +35,7 @@ FetchContent_Declare(
     GIT_TAG v1.15
     GIT_SHALLOW TRUE
 )
-FetchContent_GetProperties(cgltf)
-if(NOT cgltf_POPULATED)
-    FetchContent_Populate(cgltf)
-endif()
+FetchContent_MakeAvailable(cgltf)
 
 add_executable(sumy_life
     src/main.cpp
