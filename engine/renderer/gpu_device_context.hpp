@@ -43,6 +43,7 @@ private:
                      float aspectRatio = 16.0F / 9.0F);
     bool createTrianglePipeline(SDL_GPUTextureFormat colorFormat);
     bool createMeshPipeline(SDL_GPUTextureFormat colorFormat);
+    void releaseSceneTextures() noexcept;
 
     SDL_GPUDevice* device_{nullptr};
     SDL_Window* window_{nullptr};
@@ -51,6 +52,8 @@ private:
     SDL_GPUGraphicsPipeline* meshPipeline_{nullptr};
     SDL_GPUBuffer* meshVertexBuffer_{nullptr};
     SDL_GPUBuffer* meshIndexBuffer_{nullptr};
+    std::vector<SDL_GPUTexture*> sceneTextures_;
+    SDL_GPUSampler* sceneSampler_{nullptr};
     Uint32 meshIndexCount_{0};
     struct MeshRange { Uint32 firstIndex; Uint32 indexCount; Sint32 vertexOffset; };
     std::vector<MeshRange> sceneMeshRanges_;
