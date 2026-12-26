@@ -1,5 +1,7 @@
 #include "engine/renderer/gpu_device_context.hpp"
 
+#include "engine/assets/image_decoder.hpp"
+
 #include <SDL3/SDL_filesystem.h>
 
 #include <cmath>
@@ -77,6 +79,7 @@ void GpuDeviceContext::shutdown() noexcept {
         meshIndexBuffer_ = nullptr;
     }
     meshIndexCount_ = 0;
+    releaseSceneTextures();
     pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     meshPipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     if (depthTexture_ != nullptr) {
@@ -212,6 +215,22 @@ bool GpuDeviceContext::uploadMesh(const GltfMeshData& mesh) {
     return true;
 }
 
+void GpuDeviceContext::releaseSceneTextures() noexcept {
+    if (device_ == nullptr) {
+        sceneTextures_.clear();
+        sceneSampler_ = nullptr;
+        return;
+    }
+    for (SDL_GPUTexture* texture : sceneTextures_) {
+        if (texture != nullptr) SDL_ReleaseGPUTexture(device_, texture);
+    }
+    sceneTextures_.clear();
+    if (sceneSampler_ != nullptr) {
+        SDL_ReleaseGPUSampler(device_, sceneSampler_);
+        sceneSampler_ = nullptr;
+    }
+}
+
 bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
     if (scene.meshes.empty() || scene.instances.empty()) {
         lastError_ = "GPU scene must contain mesh geometry and at least one instance";
@@ -256,6 +275,155 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
         }
     }
     if (!uploadMesh(combined)) return false;
+
+    // Decode and upload every glTF image once when a scene is loaded. The
+    // render path will bind these resources per material in the next slice.
+    std::vector<SDL_GPUTexture*> uploadedTextures;
+    uploadedTextures.reserve(scene.images.size());
+    SDL_GPUSampler* uploadedSampler = nullptr;
+    const auto cleanupUploads = [&]() {
+        for (SDL_GPUTexture* texture : uploadedTextures) {
+            if (texture != nullptr) SDL_ReleaseGPUTexture(device_, texture);
+        }
+        if (uploadedSampler != nullptr) SDL_ReleaseGPUSampler(device_, uploadedSampler);
+    };
+
+    for (const GltfImageData& sourceImage : scene.images) {
+        DecodedImage decoded;
+        std::string decodeError;
+        if (!decodeImageRgba8(sourceImage.encodedBytes, decoded, decodeError)) {
+            lastError_ = "Could not decode glTF image: " + decodeError;
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+        if (decoded.width == 0 || decoded.height == 0 ||
+            decoded.rgba.empty() ||
+            decoded.rgba.size() > std::numeric_limits<Uint32>::max()) {
+            lastError_ = "Decoded glTF image has invalid dimensions or exceeds GPU upload limits";
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+
+        SDL_GPUTextureFormat textureFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+        if (!SDL_GPUTextureSupportsFormat(device_, textureFormat, SDL_GPU_TEXTURETYPE_2D,
+                                          SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+            textureFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            if (!SDL_GPUTextureSupportsFormat(device_, textureFormat, SDL_GPU_TEXTURETYPE_2D,
+                                              SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+                lastError_ = "GPU does not support a sampleable RGBA8 texture format";
+                cleanupUploads();
+                sceneInstances_.clear();
+                sceneMeshRanges_.clear();
+                return false;
+            }
+        }
+
+        const SDL_GPUTextureCreateInfo textureInfo{
+            SDL_GPU_TEXTURETYPE_2D, textureFormat, SDL_GPU_TEXTUREUSAGE_SAMPLER,
+            decoded.width, decoded.height, 1, 1, SDL_GPU_SAMPLECOUNT_1, 0
+        };
+        SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &textureInfo);
+        if (texture == nullptr) {
+            lastError_ = SDL_GetError();
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+
+        const Uint32 byteCount = static_cast<Uint32>(decoded.rgba.size());
+        const SDL_GPUTransferBufferCreateInfo transferInfo{
+            SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, byteCount, 0
+        };
+        SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &transferInfo);
+        if (transfer == nullptr) {
+            lastError_ = SDL_GetError();
+            SDL_ReleaseGPUTexture(device_, texture);
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+
+        void* mapped = SDL_MapGPUTransferBuffer(device_, transfer, false);
+        if (mapped == nullptr) {
+            lastError_ = SDL_GetError();
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
+            SDL_ReleaseGPUTexture(device_, texture);
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+        std::memcpy(mapped, decoded.rgba.data(), decoded.rgba.size());
+        SDL_UnmapGPUTransferBuffer(device_, transfer);
+
+        SDL_GPUCommandBuffer* command = SDL_AcquireGPUCommandBuffer(device_);
+        if (command == nullptr) {
+            lastError_ = SDL_GetError();
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
+            SDL_ReleaseGPUTexture(device_, texture);
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(command);
+        if (copy == nullptr) {
+            lastError_ = SDL_GetError();
+            SDL_CancelGPUCommandBuffer(command);
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
+            SDL_ReleaseGPUTexture(device_, texture);
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+        const SDL_GPUTextureTransferInfo source{transfer, 0, decoded.width, decoded.height};
+        const SDL_GPUTextureRegion destination{
+            texture, 0, 0, 0, 0, 0, decoded.width, decoded.height, 1
+        };
+        SDL_UploadToGPUTexture(copy, &source, &destination, false);
+        SDL_EndGPUCopyPass(copy);
+        if (!SDL_SubmitGPUCommandBuffer(command) || !SDL_WaitForGPUIdle(device_)) {
+            lastError_ = SDL_GetError();
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
+            SDL_ReleaseGPUTexture(device_, texture);
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        uploadedTextures.push_back(texture);
+    }
+
+    if (!scene.images.empty()) {
+        const SDL_GPUSamplerCreateInfo samplerInfo{
+            SDL_GPU_FILTER_LINEAR, SDL_GPU_FILTER_LINEAR,
+            SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+            SDL_GPU_SAMPLERADDRESSMODE_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+            SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+            0.0F, 1.0F, SDL_GPU_COMPAREOP_NEVER, 0.0F, 0.0F,
+            false, false, 0, 0, 0
+        };
+        uploadedSampler = SDL_CreateGPUSampler(device_, &samplerInfo);
+        if (uploadedSampler == nullptr) {
+            lastError_ = SDL_GetError();
+            cleanupUploads();
+            sceneInstances_.clear();
+            sceneMeshRanges_.clear();
+            return false;
+        }
+    }
+
+    releaseSceneTextures();
+    sceneTextures_ = std::move(uploadedTextures);
+    sceneSampler_ = uploadedSampler;
     sceneMeshRanges_ = std::move(ranges);
     sceneInstances_ = scene.instances;
     lastError_.clear();
