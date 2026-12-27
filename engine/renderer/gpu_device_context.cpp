@@ -627,6 +627,8 @@ bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat
     fi.entrypoint = "main";
     fi.format = format;
     fi.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    fi.num_uniform_buffers = 1;
+    fi.num_samplers = 1;
     SDL_GPUShader* vs = SDL_CreateGPUShader(device_, &vi);
     SDL_GPUShader* fs = SDL_CreateGPUShader(device_, &fi);
     SDL_free(vertexBytes);
@@ -817,7 +819,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
 
         if (!sceneInstances_.empty()) {
             for (const GltfMeshInstance& instance : sceneInstances_) {
-                const MeshRange& range = sceneMeshRanges_[instance.meshIndex];
+                const MeshRange& meshRange = sceneMeshRanges_[instance.meshIndex];
                 float modelViewProjection[16]{};
                 for (int row = 0; row < 4; ++row) {
                     for (int column = 0; column < 4; ++column) {
@@ -831,12 +833,47 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                 }
                 SDL_PushGPUVertexUniformData(commandBuffer, 0, modelViewProjection,
                                              static_cast<Uint32>(sizeof(modelViewProjection)));
-                SDL_DrawGPUIndexedPrimitives(renderPass, range.indexCount, 1,
-                                             range.firstIndex, range.vertexOffset, 0);
+
+                for (Uint32 primitiveOffset = 0;
+                     primitiveOffset < meshRange.primitiveCount; ++primitiveOffset) {
+                    const PrimitiveRange& primitive =
+                        scenePrimitiveRanges_[meshRange.firstPrimitive + primitiveOffset];
+                    float materialUniform[8] = {1.0F, 1.0F, 1.0F, 1.0F,
+                                                0.0F, 0.0F, 0.0F, 0.0F};
+                    SDL_GPUTexture* selectedTexture =
+                        sceneTextures_.empty() ? nullptr : sceneTextures_.front();
+                    if (primitive.materialIndex >= 0) {
+                        const GltfMaterial& material =
+                            sceneMaterials_[static_cast<size_t>(primitive.materialIndex)];
+                        for (int component = 0; component < 4; ++component) {
+                            materialUniform[component] = material.baseColorFactor[component];
+                        }
+                        if (material.baseColorImageIndex >= 0 &&
+                            static_cast<size_t>(material.baseColorImageIndex) < sceneTextures_.size()) {
+                            selectedTexture =
+                                sceneTextures_[static_cast<size_t>(material.baseColorImageIndex)];
+                            materialUniform[4] = 1.0F;
+                        }
+                    }
+                    SDL_PushGPUFragmentUniformData(commandBuffer, 0, materialUniform,
+                                                   static_cast<Uint32>(sizeof(materialUniform)));
+                    if (selectedTexture != nullptr && sceneSampler_ != nullptr) {
+                        const SDL_GPUTextureSamplerBinding textureBinding{
+                            selectedTexture, sceneSampler_
+                        };
+                        SDL_BindGPUFragmentSamplers(renderPass, 0, &textureBinding, 1);
+                    }
+                    SDL_DrawGPUIndexedPrimitives(renderPass, primitive.indexCount, 1,
+                                                 primitive.firstIndex, primitive.vertexOffset, 0);
+                }
             }
         } else {
+            const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
+                                              0.0F, 0.0F, 0.0F, 0.0F};
             SDL_PushGPUVertexUniformData(commandBuffer, 0, projection,
                                          static_cast<Uint32>(sizeof(projection)));
+            SDL_PushGPUFragmentUniformData(commandBuffer, 0, defaultMaterial,
+                                           static_cast<Uint32>(sizeof(defaultMaterial)));
             SDL_DrawGPUIndexedPrimitives(renderPass, meshIndexCount_, 1, 0, 0, 0);
         }
     }
