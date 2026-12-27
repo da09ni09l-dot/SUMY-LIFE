@@ -13,13 +13,15 @@ struct VertexInput
 struct VertexOutput
 {
     float4 position : SV_Position;
-    float4 color : COLOR0;
+    float3 normal : TEXCOORD0;
+    float2 texcoord : TEXCOORD1;
 };
 
 VertexOutput main(VertexInput input)
 {
     VertexOutput output;
     output.position = mul(modelViewProjection, float4(input.position, 1.0));
-    output.color = float4(0.25 + 0.65 * abs(input.normal), 1.0);
+    output.normal = input.normal;
+    output.texcoord = input.texcoord;
     return output;
 }
