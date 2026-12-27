@@ -46,6 +46,88 @@ bool GpuDeviceContext::initialize(SDL_Window* window, const bool debugMode,
     }
 
     window_ = window;
+
+    SDL_GPUTextureFormat fallbackFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    if (!SDL_GPUTextureSupportsFormat(device_, fallbackFormat, SDL_GPU_TEXTURETYPE_2D,
+                                      SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+        lastError_ = "GPU does not support the fallback RGBA8 sample texture";
+        shutdown();
+        return false;
+    }
+    const SDL_GPUTextureCreateInfo fallbackInfo{
+        SDL_GPU_TEXTURETYPE_2D, fallbackFormat, SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        1, 1, 1, 1, SDL_GPU_SAMPLECOUNT_1, 0
+    };
+    fallbackWhiteTexture_ = SDL_CreateGPUTexture(device_, &fallbackInfo);
+    if (fallbackWhiteTexture_ == nullptr) {
+        lastError_ = SDL_GetError();
+        shutdown();
+        return false;
+    }
+    const SDL_GPUTransferBufferCreateInfo fallbackTransferInfo{
+        SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, 4, 0
+    };
+    SDL_GPUTransferBuffer* fallbackTransfer =
+        SDL_CreateGPUTransferBuffer(device_, &fallbackTransferInfo);
+    if (fallbackTransfer == nullptr) {
+        lastError_ = SDL_GetError();
+        shutdown();
+        return false;
+    }
+    void* fallbackPixels = SDL_MapGPUTransferBuffer(device_, fallbackTransfer, false);
+    if (fallbackPixels == nullptr) {
+        lastError_ = SDL_GetError();
+        SDL_ReleaseGPUTransferBuffer(device_, fallbackTransfer);
+        shutdown();
+        return false;
+    }
+    const Uint8 whitePixel[4] = {255, 255, 255, 255};
+    std::memcpy(fallbackPixels, whitePixel, sizeof(whitePixel));
+    SDL_UnmapGPUTransferBuffer(device_, fallbackTransfer);
+    SDL_GPUCommandBuffer* fallbackCommand = SDL_AcquireGPUCommandBuffer(device_);
+    if (fallbackCommand == nullptr) {
+        lastError_ = SDL_GetError();
+        SDL_ReleaseGPUTransferBuffer(device_, fallbackTransfer);
+        shutdown();
+        return false;
+    }
+    SDL_GPUCopyPass* fallbackCopy = SDL_BeginGPUCopyPass(fallbackCommand);
+    if (fallbackCopy == nullptr) {
+        lastError_ = SDL_GetError();
+        SDL_CancelGPUCommandBuffer(fallbackCommand);
+        SDL_ReleaseGPUTransferBuffer(device_, fallbackTransfer);
+        shutdown();
+        return false;
+    }
+    const SDL_GPUTextureTransferInfo fallbackSource{fallbackTransfer, 0, 1, 1};
+    const SDL_GPUTextureRegion fallbackDestination{
+        fallbackWhiteTexture_, 0, 0, 0, 0, 0, 1, 1, 1
+    };
+    SDL_UploadToGPUTexture(fallbackCopy, &fallbackSource, &fallbackDestination, false);
+    SDL_EndGPUCopyPass(fallbackCopy);
+    if (!SDL_SubmitGPUCommandBuffer(fallbackCommand) || !SDL_WaitForGPUIdle(device_)) {
+        lastError_ = SDL_GetError();
+        SDL_ReleaseGPUTransferBuffer(device_, fallbackTransfer);
+        shutdown();
+        return false;
+    }
+    SDL_ReleaseGPUTransferBuffer(device_, fallbackTransfer);
+
+    const SDL_GPUSamplerCreateInfo fallbackSamplerInfo{
+        SDL_GPU_FILTER_LINEAR, SDL_GPU_FILTER_LINEAR,
+        SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        SDL_GPU_SAMPLERADDRESSMODE_REPEAT, SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+        SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+        0.0F, 1.0F, SDL_GPU_COMPAREOP_NEVER, 0.0F, 0.0F,
+        false, false, 0, 0, 0
+    };
+    fallbackSampler_ = SDL_CreateGPUSampler(device_, &fallbackSamplerInfo);
+    if (fallbackSampler_ == nullptr) {
+        lastError_ = SDL_GetError();
+        shutdown();
+        return false;
+    }
+
     lastError_.clear();
     return true;
 }
@@ -80,6 +162,14 @@ void GpuDeviceContext::shutdown() noexcept {
     }
     meshIndexCount_ = 0;
     releaseSceneTextures();
+    if (fallbackWhiteTexture_ != nullptr) {
+        SDL_ReleaseGPUTexture(device_, fallbackWhiteTexture_);
+        fallbackWhiteTexture_ = nullptr;
+    }
+    if (fallbackSampler_ != nullptr) {
+        SDL_ReleaseGPUSampler(device_, fallbackSampler_);
+        fallbackSampler_ = nullptr;
+    }
     pipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     meshPipelineColorFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     if (depthTexture_ != nullptr) {
@@ -841,7 +931,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                     float materialUniform[8] = {1.0F, 1.0F, 1.0F, 1.0F,
                                                 0.0F, 0.0F, 0.0F, 0.0F};
                     SDL_GPUTexture* selectedTexture =
-                        sceneTextures_.empty() ? nullptr : sceneTextures_.front();
+                        sceneTextures_.empty() ? fallbackWhiteTexture_ : sceneTextures_.front();
                     if (primitive.materialIndex >= 0) {
                         const GltfMaterial& material =
                             sceneMaterials_[static_cast<size_t>(primitive.materialIndex)];
@@ -857,9 +947,11 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                     }
                     SDL_PushGPUFragmentUniformData(commandBuffer, 0, materialUniform,
                                                    static_cast<Uint32>(sizeof(materialUniform)));
-                    if (selectedTexture != nullptr && sceneSampler_ != nullptr) {
+                    SDL_GPUSampler* activeSampler =
+                        sceneSampler_ != nullptr ? sceneSampler_ : fallbackSampler_;
+                    if (selectedTexture != nullptr && activeSampler != nullptr) {
                         const SDL_GPUTextureSamplerBinding textureBinding{
-                            selectedTexture, sceneSampler_
+                            selectedTexture, activeSampler
                         };
                         SDL_BindGPUFragmentSamplers(renderPass, 0, &textureBinding, 1);
                     }
