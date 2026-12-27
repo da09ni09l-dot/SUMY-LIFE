@@ -184,3 +184,12 @@ new code and test are committed; CI verification is pending.
 ## glTF encoded image payloads
 
 The CPU loader now extracts image payload bytes from the three common glTF storage forms: base64 data URIs, external files resolved relative to the glTF document, and bufferView-backed images. The scene data retains MIME type, source URI (when present), and encoded bytes; PBR materials continue to reference the corresponding scene image index. The automated fixture currently verifies a base64-embedded image and its material link. This does not yet decode PNG/JPEG/WebP pixels, upload an SDL GPU texture, bind a sampler, or sample a texture in the shader. Non-base64 data URIs are explicitly rejected for now. External image files and bufferView payloads are implemented but need dedicated regression fixtures.
+
+
+## GPU base-color texture and material binding
+
+The scene renderer now maps the CPU loader's primitive material ranges to indexed GPU draws. Each primitive receives its base-color factor through fragment uniform slot 0. If the material references an image, the corresponding scene texture is bound with the shared linear/repeat sampler at fragment sampler slot 0; otherwise the shader multiplies by a 1x1 white fallback texture. The mesh vertex shader passes TEXCOORD_0 to the fragment shader, which samples the base-color map and applies a small directional diffuse term.
+
+SDL's HLSL binding convention for this path is `t0/s0, space2` for the fragment texture/sampler and `b0, space3` for fragment uniform data. The fragment shader declares one sampler and one uniform buffer in its SDL shader metadata. A separate fallback texture/sampler is created at GPU-device initialization so both glTF scenes without images and the standalone indexed-mesh diagnostic have a valid binding.
+
+Limitations: this is base-color sampling with simple diffuse lighting, not full metallic-roughness PBR. Alpha blending/masking, normal maps, metallic/roughness evaluation, emissive/occlusion maps, texture transforms, mipmaps, and GPU runtime verification remain future work.
