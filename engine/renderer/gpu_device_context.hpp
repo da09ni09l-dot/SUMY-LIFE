@@ -48,6 +48,8 @@ private:
     SDL_GPUDevice* device_{nullptr};
     SDL_Window* window_{nullptr};
     SDL_GPUTexture* depthTexture_{nullptr};
+    SDL_GPUTexture* fallbackWhiteTexture_{nullptr};
+    SDL_GPUSampler* fallbackSampler_{nullptr};
     SDL_GPUGraphicsPipeline* trianglePipeline_{nullptr};
     SDL_GPUGraphicsPipeline* meshPipeline_{nullptr};
     SDL_GPUBuffer* meshVertexBuffer_{nullptr};
