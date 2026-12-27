@@ -394,8 +394,8 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
     }
     if (!uploadMesh(combined)) return false;
 
-    // Decode and upload every glTF image once when a scene is loaded. The
-    // render path will bind these resources per material in the next slice.
+    // Decode and upload each glTF image once; primitive draws bind the matching
+    // base-color image through the scene material's image index.
     std::vector<SDL_GPUTexture*> uploadedTextures;
     uploadedTextures.reserve(scene.images.size());
     SDL_GPUSampler* uploadedSampler = nullptr;
