@@ -55,8 +55,11 @@ private:
     std::vector<SDL_GPUTexture*> sceneTextures_;
     SDL_GPUSampler* sceneSampler_{nullptr};
     Uint32 meshIndexCount_{0};
-    struct MeshRange { Uint32 firstIndex; Uint32 indexCount; Sint32 vertexOffset; };
+    struct MeshRange { Uint32 firstPrimitive; Uint32 primitiveCount; };
+    struct PrimitiveRange { Uint32 firstIndex; Uint32 indexCount; Sint32 vertexOffset; Sint32 materialIndex; };
     std::vector<MeshRange> sceneMeshRanges_;
+    std::vector<PrimitiveRange> scenePrimitiveRanges_;
+    std::vector<GltfMaterial> sceneMaterials_;
     std::vector<GltfMeshInstance> sceneInstances_;
     SDL_GPUTextureFormat pipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
     SDL_GPUTextureFormat meshPipelineColorFormat_{SDL_GPU_TEXTUREFORMAT_INVALID};
