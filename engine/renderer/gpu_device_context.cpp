@@ -210,6 +210,8 @@ bool GpuDeviceContext::uploadMesh(const GltfMeshData& mesh) {
     meshIndexBuffer_ = ib;
     meshIndexCount_ = static_cast<Uint32>(mesh.indices.size());
     sceneMeshRanges_.clear();
+    scenePrimitiveRanges_.clear();
+    sceneMaterials_.clear();
     sceneInstances_.clear();
     lastError_.clear();
     return true;
@@ -239,6 +241,7 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
 
     GltfMeshData combined;
     std::vector<MeshRange> ranges;
+    std::vector<PrimitiveRange> primitiveRanges;
     ranges.reserve(scene.meshes.size());
     for (const GltfMeshData& mesh : scene.meshes) {
         if (mesh.vertices.empty() || mesh.indices.empty() || mesh.indices.size() % 3 != 0 ||
@@ -249,7 +252,7 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
             lastError_ = "GPU scene contains empty, incomplete, or oversized mesh geometry";
             return false;
         }
-        const Uint32 firstIndex = static_cast<Uint32>(combined.indices.size());
+        const Uint32 meshFirstIndex = static_cast<Uint32>(combined.indices.size());
         const Sint32 vertexOffset = static_cast<Sint32>(combined.vertices.size());
         for (const std::uint32_t index : mesh.indices) {
             if (index >= mesh.vertices.size()) {
@@ -259,7 +262,32 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
             combined.indices.push_back(index);
         }
         combined.vertices.insert(combined.vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
-        ranges.push_back({firstIndex, static_cast<Uint32>(mesh.indices.size()), vertexOffset});
+
+        const Uint32 firstPrimitive = static_cast<Uint32>(primitiveRanges.size());
+        if (mesh.primitives.empty()) {
+            primitiveRanges.push_back({meshFirstIndex, static_cast<Uint32>(mesh.indices.size()),
+                                       vertexOffset, -1});
+        } else {
+            for (const GltfPrimitiveRange& primitive : mesh.primitives) {
+                if (primitive.indexCount == 0 || primitive.indexCount % 3 != 0 ||
+                    primitive.firstIndex > mesh.indices.size() ||
+                    primitive.indexCount > mesh.indices.size() - primitive.firstIndex) {
+                    lastError_ = "GPU scene contains an invalid glTF primitive index range";
+                    return false;
+                }
+                if (primitive.materialIndex < -1 ||
+                    (primitive.materialIndex >= 0 &&
+                     static_cast<size_t>(primitive.materialIndex) >= scene.materials.size())) {
+                    lastError_ = "GPU scene primitive references a missing material";
+                    return false;
+                }
+                primitiveRanges.push_back({meshFirstIndex + primitive.firstIndex,
+                                           primitive.indexCount, vertexOffset,
+                                           primitive.materialIndex});
+            }
+        }
+        ranges.push_back({firstPrimitive,
+                          static_cast<Uint32>(primitiveRanges.size()) - firstPrimitive});
     }
 
     for (const GltfMeshInstance& instance : scene.instances) {
@@ -425,6 +453,8 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
     sceneTextures_ = std::move(uploadedTextures);
     sceneSampler_ = uploadedSampler;
     sceneMeshRanges_ = std::move(ranges);
+    scenePrimitiveRanges_ = std::move(primitiveRanges);
+    sceneMaterials_ = scene.materials;
     sceneInstances_ = scene.instances;
     lastError_.clear();
     return true;
