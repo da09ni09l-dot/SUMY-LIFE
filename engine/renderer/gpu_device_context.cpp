@@ -329,6 +329,21 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
         return false;
     }
 
+    for (const GltfMaterial& material : scene.materials) {
+        for (const float component : material.baseColorFactor) {
+            if (!std::isfinite(component)) {
+                lastError_ = "GPU scene material contains a non-finite base-color factor";
+                return false;
+            }
+        }
+        if (material.baseColorImageIndex < -1 ||
+            (material.baseColorImageIndex >= 0 &&
+             static_cast<size_t>(material.baseColorImageIndex) >= scene.images.size())) {
+            lastError_ = "GPU scene material references a missing base-color image";
+            return false;
+        }
+    }
+
     GltfMeshData combined;
     std::vector<MeshRange> ranges;
     std::vector<PrimitiveRange> primitiveRanges;
