@@ -944,7 +944,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                     const PrimitiveRange& primitive =
                         scenePrimitiveRanges_[meshRange.firstPrimitive + primitiveOffset];
                     float materialUniform[8] = {1.0F, 1.0F, 1.0F, 1.0F,
-                                                0.0F, 0.0F, 0.0F, 0.0F};
+                                                0.0F, 1.0F, 1.0F, 0.0F};
                     SDL_GPUTexture* selectedTexture =
                         sceneTextures_.empty() ? fallbackWhiteTexture_ : sceneTextures_.front();
                     if (primitive.materialIndex >= 0) {
@@ -953,6 +953,8 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                         for (int component = 0; component < 4; ++component) {
                             materialUniform[component] = material.baseColorFactor[component];
                         }
+                        materialUniform[5] = material.metallicFactor;
+                        materialUniform[6] = material.roughnessFactor;
                         if (material.baseColorImageIndex >= 0 &&
                             static_cast<size_t>(material.baseColorImageIndex) < sceneTextures_.size()) {
                             selectedTexture =
@@ -976,7 +978,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
             }
         } else {
             const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
-                                              0.0F, 0.0F, 0.0F, 0.0F};
+                                              0.0F, 1.0F, 1.0F, 0.0F};
             SDL_PushGPUVertexUniformData(commandBuffer, 0, projection,
                                          static_cast<Uint32>(sizeof(projection)));
             SDL_PushGPUFragmentUniformData(commandBuffer, 0, defaultMaterial,
