@@ -1016,7 +1016,9 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
             const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
                                               0.0F, 1.0F, 1.0F, 0.0F};
             float transformUniform[32]{};
-            std::copy(std::begin(projection), std::end(projection), transformUniform);
+            for (int component = 0; component < 16; ++component) {
+                transformUniform[component] = projection[component];
+            }
             transformUniform[16] = 1.0F;
             transformUniform[21] = 1.0F;
             transformUniform[26] = 1.0F;
