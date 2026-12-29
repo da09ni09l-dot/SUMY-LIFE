@@ -193,3 +193,8 @@ The scene renderer now maps the CPU loader's primitive material ranges to indexe
 SDL's HLSL binding convention for this path is `t0/s0, space2` for the fragment texture/sampler and `b0, space3` for fragment uniform data. The fragment shader declares one sampler and one uniform buffer in its SDL shader metadata. A separate fallback texture/sampler is created at GPU-device initialization so both glTF scenes without images and the standalone indexed-mesh diagnostic have a valid binding.
 
 Limitations: this is base-color sampling with simple diffuse lighting, not full metallic-roughness PBR. Alpha blending/masking, normal maps, metallic/roughness evaluation, emissive/occlusion maps, texture transforms, mipmaps, and GPU runtime verification remain future work.
+
+
+## Instance normal transforms
+
+GPU scene draws now upload both the model-view-projection matrix and an inverse-transpose normal matrix for each glTF instance. The vertex shader applies the normal matrix before passing normals to fragment lighting. This is required when node transforms contain non-uniform scale; applying the position matrix directly to normals would produce incorrect lighting. The standalone mesh diagnostic supplies an identity normal matrix. Singular transforms are rejected instead of producing undefined lighting.
