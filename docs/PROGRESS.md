@@ -86,3 +86,10 @@ The CPU scene loader now copies encoded glTF image payloads into `GltfSceneData:
 The GPU scene upload now preserves each mesh's primitive index ranges and material index. During rendering, each instance iterates its primitive ranges, pushes the material base-color factor, binds the referenced decoded image and shared sampler when present, and issues an indexed draw for that primitive. The mesh vertex shader forwards UVs and normals; the fragment shader samples the base-color texture and applies a simple directional diffuse term. A 1x1 white fallback texture is created with the GPU device so untextured primitives and the standalone mesh diagnostic can use the same shader resource layout.
 
 This is the first material/texture sampling path, not full glTF PBR: metallic and roughness are parsed but not yet evaluated, and alpha modes, normal/occlusion/emissive maps, mip generation, texture transforms, and advanced material extensions remain outstanding. Windows CI is being run for these changes; physical GPU runtime validation is still required.
+
+
+## GPU instance normal transforms
+
+The GPU scene draw path now uploads a second 4x4 transform uniform containing the inverse-transpose of each glTF instance's upper-left 3x3 world transform. The mesh vertex shader applies this matrix to vertex normals before fragment lighting. This prevents non-uniform node scaling from incorrectly skewing normals and therefore the material lighting. Singular or non-finite instance normal transforms are rejected during rendering with an explicit error. The standalone indexed-mesh diagnostic uses an identity normal matrix.
+
+This change is part of the GPU scene diagnostic path; it does not yet add a gameplay camera, a city scene, or a physical-GPU visual validation.
