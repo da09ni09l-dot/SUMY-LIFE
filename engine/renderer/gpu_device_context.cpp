@@ -925,7 +925,9 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         if (!sceneInstances_.empty()) {
             for (const GltfMeshInstance& instance : sceneInstances_) {
                 const MeshRange& meshRange = sceneMeshRanges_[instance.meshIndex];
-                float modelViewProjection[16]{};
+                float transformUniform[32]{};
+                float* modelViewProjection = transformUniform;
+                float* normalMatrix = transformUniform + 16;
                 for (int row = 0; row < 4; ++row) {
                     for (int column = 0; column < 4; ++column) {
                         float value = 0.0F;
@@ -936,8 +938,42 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                         modelViewProjection[row * 4 + column] = value;
                     }
                 }
-                SDL_PushGPUVertexUniformData(commandBuffer, 0, modelViewProjection,
-                                             static_cast<Uint32>(sizeof(modelViewProjection)));
+
+                // Build inverse-transpose of the glTF instance's linear transform
+                // so non-uniform node scaling does not distort lighting normals.
+                const auto& world = instance.worldTransform;
+                const float a = world[0], b = world[4], c = world[8];
+                const float d = world[1], e = world[5], f = world[9];
+                const float g = world[2], h = world[6], i = world[10];
+                const float c00 = e * i - f * h;
+                const float c01 = f * g - d * i;
+                const float c02 = d * h - e * g;
+                const float c10 = c * h - b * i;
+                const float c11 = a * i - c * g;
+                const float c12 = b * g - a * h;
+                const float c20 = b * f - c * e;
+                const float c21 = c * d - a * f;
+                const float c22 = a * e - b * d;
+                const float determinant = a * c00 + b * c01 + c * c02;
+                if (!std::isfinite(determinant) || std::abs(determinant) < 1.0e-8F) {
+                    lastError_ = "GPU scene instance has a singular normal transform";
+                    SDL_EndGPURenderPass(renderPass);
+                    SDL_SubmitGPUCommandBuffer(commandBuffer);
+                    return false;
+                }
+                const float inverseDeterminant = 1.0F / determinant;
+                normalMatrix[0] = c00 * inverseDeterminant;
+                normalMatrix[1] = c01 * inverseDeterminant;
+                normalMatrix[2] = c02 * inverseDeterminant;
+                normalMatrix[4] = c10 * inverseDeterminant;
+                normalMatrix[5] = c11 * inverseDeterminant;
+                normalMatrix[6] = c12 * inverseDeterminant;
+                normalMatrix[8] = c20 * inverseDeterminant;
+                normalMatrix[9] = c21 * inverseDeterminant;
+                normalMatrix[10] = c22 * inverseDeterminant;
+                normalMatrix[15] = 1.0F;
+                SDL_PushGPUVertexUniformData(commandBuffer, 0, transformUniform,
+                                             static_cast<Uint32>(sizeof(transformUniform)));
 
                 for (Uint32 primitiveOffset = 0;
                      primitiveOffset < meshRange.primitiveCount; ++primitiveOffset) {
@@ -979,8 +1015,14 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         } else {
             const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
                                               0.0F, 1.0F, 1.0F, 0.0F};
-            SDL_PushGPUVertexUniformData(commandBuffer, 0, projection,
-                                         static_cast<Uint32>(sizeof(projection)));
+            float transformUniform[32]{};
+            std::copy(std::begin(projection), std::end(projection), transformUniform);
+            transformUniform[16] = 1.0F;
+            transformUniform[21] = 1.0F;
+            transformUniform[26] = 1.0F;
+            transformUniform[31] = 1.0F;
+            SDL_PushGPUVertexUniformData(commandBuffer, 0, transformUniform,
+                                         static_cast<Uint32>(sizeof(transformUniform)));
             SDL_PushGPUFragmentUniformData(commandBuffer, 0, defaultMaterial,
                                            static_cast<Uint32>(sizeof(defaultMaterial)));
             SDL_DrawGPUIndexedPrimitives(renderPass, meshIndexCount_, 1, 0, 0, 0);
