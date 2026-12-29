@@ -1,6 +1,6 @@
 # Development Progress
 
-Updated: 2026-12-27
+Updated: 2026-12-29
 
 ## Completed milestone: Window and first 3D scene
 
@@ -78,7 +78,7 @@ Early prototype only. There is no complete Sumy map, player character, drivable 
 
 ## glTF encoded image extraction
 
-The CPU scene loader now copies encoded glTF image payloads into `GltfSceneData::images`. It handles base64 data URIs, external image files relative to the glTF document, and image bufferViews. Each image retains its MIME type when supplied or embedded in a data URI, and materials retain the corresponding base-color image index. A regression fixture verifies embedded payload bytes and material-to-image linkage. The CPU image decoder now converts supported PNG/JPEG payloads to RGBA8 using pinned stb_image. It validates dimensions and input size, clears output on failure, and has regression coverage for a valid 1x1 PNG and corrupt bytes. Windows CI runs 51954797502 and 51954844297 completed successfully (configure, build, and CTest). The SDL GPU scene path now decodes each image to RGBA8, uploads it to a sampleable GPU texture, and binds the glTF primitive's base-color texture and factor for its indexed draw. Primitive index ranges retain their material indices, the mesh shader forwards UVs and samples the base-color map, and a 1x1 white fallback texture keeps untextured materials and the mesh diagnostic on the same pipeline. The shader currently applies a simple directional diffuse term; metallic/roughness values are parsed but are not yet used for full PBR. This is compile/runtime-path implementation only: physical GPU rendering has not yet been validated.
+The CPU scene loader now copies encoded glTF image payloads into `GltfSceneData::images`. It handles base64 data URIs, external image files relative to the glTF document, and image bufferViews. Each image retains its MIME type when supplied or embedded in a data URI, and materials retain the corresponding base-color image index. A regression fixture verifies embedded payload bytes and material-to-image linkage. The CPU image decoder now converts supported PNG/JPEG payloads to RGBA8 using pinned stb_image. It validates dimensions and input size, clears output on failure, and has regression coverage for a valid 1x1 PNG and corrupt bytes. Windows CI runs 51954797502 and 51954844297 completed successfully (configure, build, and CTest). The SDL GPU scene path now decodes each image to RGBA8, uploads it to a sampleable GPU texture, and binds the glTF primitive's base-color texture and factor for its indexed draw. Primitive index ranges retain their material indices, the mesh shader forwards UVs and samples the base-color map, and a 1x1 white fallback texture keeps untextured materials and the mesh diagnostic on the same pipeline. The shader now uses the glTF metallic and roughness factors for a simple diffuse/specular lighting approximation; this is not a complete energy-conserving PBR implementation and does not yet sample a metallic-roughness texture. This is compile/runtime-path implementation only: physical GPU rendering has not yet been validated.
 
 
 ## GPU glTF base-color material rendering
