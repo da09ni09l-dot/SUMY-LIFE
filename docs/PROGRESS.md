@@ -13,14 +13,16 @@ Updated: 2026-12-30.
 - [x] Windows CI run 52712731833 passed the Python OSM tests, CMake configure, C++ build and CTest.
 - [x] Add `tools/sumy_json_to_gltf.py`: build embedded glTF 2.0 with road ribbons, extruded building shells, flat park/water surfaces, stream/river ribbons and basic PBR material factors.
 - [x] Add Python tests for concave footprint triangulation, building extrusion, roads, park/water geometry and glTF material/accessor references.
-- [ ] Confirm the latest Windows CI run for all Python world-data tests plus the C++ build/CTest (run 52712941211 is in progress).
+- [x] Windows CI run 52713765683 passed Python OSM tests, CMake configure, C++ build and CTest for the first real-data sector pipeline.
 - [x] Download and convert a real central-Sumy OSM sample through the automated workflow (run 52713723337, completed successfully).
 - [x] Generate and archive the first real-data glTF blockout: 365 building footprints, 205 roads, 72 green areas, 4 water features, 498 POIs; 27,258 vertices and 9,086 triangles across four mesh/material groups. The extract contains 24,587 nodes, 2,449 ways and 30 relations.
+- [x] Add procedural exterior window panels to generated building facades; builder regression test added. Sector artifact workflow 52714156361 completed successfully with the updated generator.
+- [ ] Confirm Windows C++ CI for the new facade-window builder test (run 52714185509 is in progress).
 - [x] Clip the sample geometry to its approximately 0.86 × 1.0 km extraction area so long OSM river features do not distort the sector bounds.
 - [ ] Connect generated sectors to the regular gameplay camera, collision/navigation and sector streaming.
 - [ ] Add terrain elevation, sidewalks, curbs, road markings, facade details, windows, roofs and street furniture.
 
-The pipeline now downloads real central-Sumy OSM data and generates an archived glTF blockout. The first glTF builder is intentionally simple: building heights use OSM height/levels tags or a 9 m placeholder, and polygons with inner holes are skipped at mesh generation rather than filled incorrectly. The generated sector has not yet been loaded into the regular gameplay world; physical GPU runtime verification and camera/collision/streaming integration remain pending. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
+The pipeline now downloads real central-Sumy OSM data and generates an archived glTF blockout. Procedural low-poly window panels are now generated on suitable building walls; these are an early visual pass, not individually modeled architectural windows. The first glTF builder is intentionally simple: building heights use OSM height/levels tags or a 9 m placeholder, and polygons with inner holes are skipped at mesh generation rather than filled incorrectly. The generated sector has not yet been loaded into the regular gameplay world; physical GPU runtime verification and camera/collision/streaming integration remain pending. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
 
 Updated: 2026-12-29
 
