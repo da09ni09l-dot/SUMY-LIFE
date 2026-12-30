@@ -1,0 +1,41 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.sumy_json_to_gltf import build_gltf, triangulate
+
+
+class SumySectorBuilderTests(unittest.TestCase):
+    def test_triangulates_concave_polygon(self):
+        points = [(0, 0), (3, 0), (3, 3), (1.5, 1), (0, 3)]
+        triangles = triangulate(points)
+        self.assertEqual(len(triangles), len(points) - 2)
+
+    def test_builds_embedded_gltf_with_extruded_building_and_road(self):
+        world = {
+            "roads": [{
+                "tags": {"highway": "residential"},
+                "geometry": {"type": "LineString", "coordinates": [[0, 0], [20, 0], [20, 20]]}
+            }],
+            "buildings": [{
+                "tags": {"building": "apartments", "building:levels": "4"},
+                "geometry": {"type": "Polygon", "coordinates": [[[2, 2], [12, 2], [12, 10], [2, 10], [2, 2]]]}
+            }],
+            "green_areas": [],
+            "water": [],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "sector.gltf"
+            counts = build_gltf(world, output)
+            gltf = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(counts["buildings_extruded"], 1)
+        self.assertEqual(counts["road_segments"], 2)
+        self.assertEqual(counts["mesh_count"], 2)
+        self.assertTrue(gltf["buffers"][0]["uri"].startswith("data:application/octet-stream;base64,"))
+        self.assertEqual(gltf["asset"]["version"], "2.0")
+        self.assertGreater(counts["triangles"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
