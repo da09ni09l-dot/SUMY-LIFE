@@ -17,6 +17,16 @@ cmake --build build --config Release
 
 Run the resulting `sumy_life` executable from the build output directory. Controls: WASD to move, arrow keys or Q/E to look, Space/Left Ctrl to move vertically, Escape to quit.
 
+## Sumy world data
+
+The first offline OpenStreetMap-to-SUMY-LIFE converter is available in `tools/osm_to_sumy.py`. City and central-Sumy extraction queries, data provenance, ODbL attribution notes and usage instructions are in [`data/osm/README.md`](data/osm/README.md).
+
+```powershell
+python tools/osm_to_sumy.py data/osm/source/sumy_city.osm data/osm/generated/sumy_city.json
+```
+
+This currently creates an intermediate local-metric JSON dataset; it does not yet generate 3D meshes or load the city into the game. See [`docs/SUMY_CITY_DATA_PIPELINE.md`](docs/SUMY_CITY_DATA_PIPELINE.md).
+
 ## Repository layout
 
 - `src/` — application entry point
