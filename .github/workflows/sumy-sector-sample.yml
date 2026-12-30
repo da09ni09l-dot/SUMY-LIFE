@@ -1,0 +1,97 @@
+name: Build first Sumy 3D sample sector
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/osm_to_sumy.py"
+      - "tools/sumy_json_to_gltf.py"
+      - "data/osm/queries/sumy_centre_sample.overpassql"
+      - ".github/workflows/sumy-sector-sample.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-sumy-sector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Download central Sumy OSM data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/sumy-sector
+          curl --fail --location --retry 3 --retry-delay 5 --max-time 180 \
+            --header "User-Agent: SUMY-LIFE world data build (https://github.com/da09ni09l-dot/SUMY-LIFE)" \
+            --data-urlencode "data@data/osm/queries/sumy_centre_sample.overpassql" \
+            "https://overpass-api.de/api/interpreter" \
+            --output build/sumy-sector/sumy_centre_sample.osm
+          if ! grep -q "<osm" build/sumy-sector/sumy_centre_sample.osm; then
+            echo "Overpass response is not an OSM XML document" >&2
+            head -c 1000 build/sumy-sector/sumy_centre_sample.osm >&2
+            exit 1
+          fi
+          test -s build/sumy-sector/sumy_centre_sample.osm
+
+      - name: Convert OSM data and generate glTF sector
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/osm_to_sumy.py \
+            build/sumy-sector/sumy_centre_sample.osm \
+            build/sumy-sector/sumy_centre_sample.json
+          python tools/sumy_json_to_gltf.py \
+            build/sumy-sector/sumy_centre_sample.json \
+            build/sumy-sector/sumy_centre_sample.gltf
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("build/sumy-sector")
+          world = json.loads((root / "sumy_centre_sample.json").read_text(encoding="utf-8"))
+          gltf = json.loads((root / "sumy_centre_sample.gltf").read_text(encoding="utf-8"))
+          source = root / "sumy_centre_sample.osm"
+          manifest = {
+              "world": "Sumy, Ukraine — central sample sector",
+              "source": "OpenStreetMap contributors",
+              "license": "ODbL-1.0",
+              "attribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
+              "osm_source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+              "osm_bytes": source.stat().st_size,
+              "feature_counts": world["counts"],
+              "gltf_mesh_count": len(gltf.get("meshes", [])),
+              "gltf_material_count": len(gltf.get("materials", [])),
+              "gltf_buffer_bytes": gltf["buffers"][0]["byteLength"] if gltf.get("buffers") else 0,
+              "limitations": [
+                  "Initial blockout only; not final art.",
+                  "Building heights use OSM height/levels or a 9 m placeholder.",
+                  "Polygon holes are skipped by the mesh builder.",
+                  "No sidewalks, curbs, facade details, terrain elevation or collision yet.",
+                  "Generated glTF has not yet been runtime-validated on a physical GPU."
+              ]
+          }
+          (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\nLicense: ODbL-1.0\n", encoding="utf-8")
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload first Sumy 3D sector
+        uses: actions/upload-artifact@v4
+        with:
+          name: sumy-centre-first-3d-sector
+          path: |
+            build/sumy-sector/sumy_centre_sample.osm
+            build/sumy-sector/sumy_centre_sample.json
+            build/sumy-sector/sumy_centre_sample.gltf
+            build/sumy-sector/manifest.json
+            build/sumy-sector/ATTRIBUTION.txt
+          if-no-files-found: error
+          retention-days: 14
