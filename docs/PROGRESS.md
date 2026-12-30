@@ -1,3 +1,11 @@
+## Building roof silhouette details — 2026-12-30
+
+Generated building meshes now include a low perimeter parapet and narrow coping strip around flat roofs. The detail uses a dedicated roof material and is emitted alongside the building geometry, so apartment blocks have a more readable roofline in the sector model. The generator reports the number of buildings receiving this detail; regression tests verify the roof mesh.
+
+Implementation commits: `e6290b6` (generator), `8a21676` (test).
+
+Limitations: this is a first roofline pass. Roof equipment, pitched roofs, chimneys, rooftop access structures, textures and LOD are still outstanding.
+
 # Development Progress
 
 
