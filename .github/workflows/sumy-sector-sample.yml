@@ -5,8 +5,8 @@ on:
     inputs:
       preset:
         description: "Prepared Sumy district/sector"
-        required: true
-        default: "sumy_centre"
+        required: false
+        default: ""
         type: choice
         options:
           - sumy_centre
@@ -20,28 +20,28 @@ on:
         type: string
       area_name:
         description: "Human-readable area name"
-        required: true
-        default: "Sumy — central sector"
+        required: false
+        default: ""
         type: string
       south:
         description: "Southern latitude (WGS84)"
-        required: true
-        default: "50.9032"
+        required: false
+        default: ""
         type: string
       west:
         description: "Western longitude (WGS84)"
-        required: true
-        default: "34.7920"
+        required: false
+        default: ""
         type: string
       north:
         description: "Northern latitude (WGS84)"
-        required: true
-        default: "50.9122"
+        required: false
+        default: ""
         type: string
       east:
         description: "Eastern longitude (WGS84)"
-        required: true
-        default: "34.8042"
+        required: false
+        default: ""
         type: string
   push:
     paths:
@@ -58,12 +58,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      AREA_SLUG: ${{ inputs.area_slug || 'sumy_centre' }}
-      AREA_NAME: ${{ inputs.area_name || 'Sumy — central sector' }}
-      SOUTH: ${{ inputs.south || '50.9032' }}
-      WEST: ${{ inputs.west || '34.7920' }}
-      NORTH: ${{ inputs.north || '50.9122' }}
-      EAST: ${{ inputs.east || '34.8042' }}
+      AREA_SLUG_OVERRIDE: ${{ inputs.area_slug || '' }}
+      AREA_NAME_OVERRIDE: ${{ inputs.area_name || '' }}
+      SOUTH_OVERRIDE: ${{ inputs.south || '' }}
+      WEST_OVERRIDE: ${{ inputs.west || '' }}
+      NORTH_OVERRIDE: ${{ inputs.north || '' }}
+      EAST_OVERRIDE: ${{ inputs.east || '' }}
       PRESET: ${{ inputs.preset || 'sumy_centre' }}
     steps:
       - name: Check out source
@@ -91,10 +91,16 @@ jobs:
           if preset not in presets:
               raise SystemExit(f"Unknown district preset: {preset}")
           name, south, west, north, east = presets[preset]
+          slug = os.environ.get("AREA_SLUG_OVERRIDE") or preset
+          name = os.environ.get("AREA_NAME_OVERRIDE") or name
+          south = float(os.environ.get("SOUTH_OVERRIDE") or south)
+          west = float(os.environ.get("WEST_OVERRIDE") or west)
+          north = float(os.environ.get("NORTH_OVERRIDE") or north)
+          east = float(os.environ.get("EAST_OVERRIDE") or east)
           # Presets are starting extraction windows, not claims of official district borders.
           env = Path(os.environ["GITHUB_ENV"])
           with env.open("a", encoding="utf-8") as stream:
-              stream.write(f"AREA_SLUG={preset}\\n")
+              stream.write(f"AREA_SLUG={slug}\\n")
               stream.write(f"AREA_NAME={name}\\n")
               stream.write(f"SOUTH={south}\\nWEST={west}\\nNORTH={north}\\nEAST={east}\\n")
           PY
@@ -208,7 +214,7 @@ jobs:
       - name: Upload generated Sumy sector
         uses: actions/upload-artifact@v4
         with:
-          name: sumy-${{ inputs.area_slug || 'sumy_centre' }}-3d-sector
+          name: sumy-${{ env.AREA_SLUG }}-3d-sector
           path: |
             build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.osm
             build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.json
