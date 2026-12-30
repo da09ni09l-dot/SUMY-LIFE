@@ -195,7 +195,7 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
                     osm_id = element.attrib.get("id")
                     refs = [nd.attrib["ref"] for nd in element.findall("nd") if "ref" in nd.attrib]
                     tags = _tags(element)
-                    if osm_id and tags:
+                    if osm_id:
                         ways.append((osm_id, refs, tags))
                 elif element.tag == "relation":
                     relation_id = element.attrib.get("id")
