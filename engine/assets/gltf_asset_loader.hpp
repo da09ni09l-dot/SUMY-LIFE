@@ -37,6 +37,7 @@ struct GltfImageData {
     std::string mimeType;
     std::string sourceUri;
     std::vector<std::uint8_t> encodedBytes;
+    bool linearData{false};
 };
 
 struct GltfMaterial {
@@ -45,6 +46,9 @@ struct GltfMaterial {
     float roughnessFactor{1.0F};
     // Index into GltfSceneData::images; -1 means no base-color image.
     std::int32_t baseColorImageIndex{-1};
+    // Index into GltfSceneData::images; -1 means no tangent-space normal map.
+    std::int32_t normalImageIndex{-1};
+    float normalTextureScale{1.0F};
 };
 
 // A scene instance references shared geometry and carries its own glTF world transform.
