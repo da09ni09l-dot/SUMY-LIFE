@@ -14,6 +14,7 @@ from typing import Any
 MATERIALS = {
     "road": {"name": "Asphalt", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92}},
     "building": {"name": "Building plaster", "pbrMetallicRoughness": {"baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
+    "balcony": {"name": "Concrete balcony slabs and metal railings", "pbrMetallicRoughness": {"baseColorFactor": [0.40, 0.41, 0.40, 1.0], "metallicFactor": 0.22, "roughnessFactor": 0.78}},
     "roof_detail": {"name": "Flat roof parapet and coping", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.46, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}},
     "green": {"name": "Grass", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}},
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
@@ -393,6 +394,54 @@ def _add_facade_windows(builder: MeshBuilder, lit_builder: MeshBuilder, points: 
     return added, lit_added
 
 
+def _add_residential_balconies(builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> int:
+    """Add sparse concrete balconies and metal railings to apartment/residential blocks."""
+    if height < 8.5 or len(points) < 3:
+        return 0
+    added = 0
+    floors = max(1, int((height - 2.0) // 2.8))
+    ccw = _area(points) > 0
+    for edge_index, a in enumerate(points):
+        b = points[(edge_index + 1) % len(points)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dz)
+        if length < 8.0:
+            continue
+        nx, nz = ((dz / length, -dx / length) if ccw else (-dz / length, dx / length))
+        # One balcony per sufficiently long facade edge; keep a clear margin at both ends.
+        center_t = 0.5
+        half_width = min(1.05, length * 0.16)
+        for floor in range(1, floors):
+            y = 0.35 + floor * 2.8
+            if y + 1.15 >= height - 0.3:
+                continue
+            cx, cz = a[0] + dx * center_t, a[1] + dz * center_t
+            def p(t: float, depth: float, level: float) -> tuple[float, float, float]:
+                return (cx + (t - 0.5) * 2.0 * half_width * dx / length + nx * depth,
+                        level, cz + (t - 0.5) * 2.0 * half_width * dz / length + nz * depth)
+            # Balcony floor slab, projecting 0.9 m from the facade.
+            q0, q1 = p(0, 0.02, y), p(1, 0.02, y)
+            q2, q3 = p(1, 0.92, y), p(0, 0.92, y)
+            builder.triangle(q0, q1, q2, (0.0, 1.0, 0.0))
+            builder.triangle(q0, q2, q3, (0.0, 1.0, 0.0))
+            # Front fascia and a simple open metal guardrail (top rail + side returns).
+            f0, f1 = p(0, 0.92, y), p(1, 0.92, y)
+            f2, f3 = p(1, 0.92, y + 0.18), p(0, 0.92, y + 0.18)
+            builder.triangle(f0, f1, f2, (nx, 0.0, nz))
+            builder.triangle(f0, f2, f3, (nx, 0.0, nz))
+            r0, r1 = p(0, 0.92, y + 1.02), p(1, 0.92, y + 1.02)
+            builder.triangle(f3, f2, r1, (nx, 0.0, nz))
+            builder.triangle(f3, r1, r0, (nx, 0.0, nz))
+            # Side railings close the balcony ends without filling the whole opening.
+            for left in (0, 1):
+                a0, a1 = p(left, 0.02, y + 0.18), p(left, 0.92, y + 0.18)
+                b0, b1 = p(left, 0.92, y + 1.02), p(left, 0.02, y + 1.02)
+                builder.triangle(a0, a1, b0, (dx / length, 0.0, dz / length))
+                builder.triangle(a0, b0, b1, (dx / length, 0.0, dz / length))
+            added += 1
+    return added
+
+
 def _add_road_edges(sidewalk: MeshBuilder, curb: MeshBuilder,
                     coords: list[list[float]], road_width: float) -> tuple[int, int]:
     """Create paired sidewalk strips and raised curb bands beside each road segment."""
@@ -497,6 +546,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             curb_segments += curb_count
 
     building_count = 0
+    balcony_count = 0
     entrance_count = 0
     entrance_detail_count = 0
     window_count = 0
@@ -523,6 +573,9 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
                     regular_windows, lit_windows = _add_facade_windows(builders["window"], builders["window_lit"], clipped_rings[0], height)
                     window_count += regular_windows
                     lit_window_count += lit_windows
+                    building_type = building.get("tags", {}).get("building", "")
+                    if building_type in {"apartments", "residential", "dormitory"}:
+                        balcony_count += _add_residential_balconies(builders["balcony"], clipped_rings[0], height)
             else:
                 skipped_polygons += 1
 
@@ -629,6 +682,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     output_path.write_text(json.dumps(gltf, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return {
         "buildings_extruded": building_count,
+        "residential_balconies": balcony_count,
         "entrance_doors": entrance_count,
         "entrance_details": entrance_detail_count,
         "facade_window_panels": window_count,
