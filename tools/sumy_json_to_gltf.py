@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Build a first low-poly 3D Sumy sector from the OSM intermediate JSON."""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+from typing import Any
+
+MATERIALS = {
+    "road": {"name": "Asphalt", "baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92},
+    "building": {"name": "Building plaster", "baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88},
+    "green": {"name": "Grass", "baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0},
+    "water": {"name": "Water", "baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3},
+    "poi": {"name": "Public place", "baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85},
+}
+ROAD_WIDTHS = {
+    "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
+    "tertiary": 6.0, "residential": 5.0, "living_street": 4.0,
+    "service": 3.0, "pedestrian": 3.0, "track": 2.5, "path": 1.5,
+}
+
+
+class MeshBuilder:
+    def __init__(self) -> None:
+        self.vertices: list[tuple[float, float, float, float, float, float, float, float]] = []
+        self.indices: list[int] = []
+
+    def triangle(self, a: tuple[float, float, float], b: tuple[float, float, float],
+                 c: tuple[float, float, float], normal: tuple[float, float, float],
+                 uv_a=(0.0, 0.0), uv_b=(1.0, 0.0), uv_c=(1.0, 1.0)) -> None:
+        base = len(self.vertices)
+        for p, uv in zip((a, b, c), (uv_a, uv_b, uv_c)):
+            self.vertices.append((p[0], p[1], p[2], normal[0], normal[1], normal[2], uv[0], uv[1]))
+        self.indices.extend((base, base + 1, base + 2))
+
+
+def _clean_ring(ring: list[list[float]]) -> list[tuple[float, float]]:
+    points = [(float(p[0]), float(p[1])) for p in ring]
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    compact: list[tuple[float, float]] = []
+    for point in points:
+        if not compact or point != compact[-1]:
+            compact.append(point)
+    return compact
+
+
+def _area(points: list[tuple[float, float]]) -> float:
+    return sum(points[i][0] * points[(i + 1) % len(points)][1]
+               - points[(i + 1) % len(points)][0] * points[i][1]
+               for i in range(len(points))) * 0.5
+
+
+def _inside_triangle(p, a, b, c) -> bool:
+    def cross(u, v, w):
+        return (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+    c1, c2, c3 = cross(a, b, p), cross(b, c, p), cross(c, a, p)
+    return (c1 >= -1e-8 and c2 >= -1e-8 and c3 >= -1e-8) or (c1 <= 1e-8 and c2 <= 1e-8 and c3 <= 1e-8)
+
+
+def triangulate(points: list[tuple[float, float]]) -> list[tuple[int, int, int]]:
+    """Ear-clip a simple polygon. Self-intersections and holes are rejected upstream."""
+    if len(points) < 3:
+        return []
+    order = list(range(len(points)))
+    if _area(points) < 0:
+        order.reverse()
+    triangles: list[tuple[int, int, int]] = []
+    guard = len(order) * len(order)
+    while len(order) > 3 and guard > 0:
+        guard -= 1
+        ear_found = False
+        for i in range(len(order)):
+            prev_i, curr_i, next_i = order[i - 1], order[i], order[(i + 1) % len(order)]
+            a, b, c = points[prev_i], points[curr_i], points[next_i]
+            cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if cross <= 1e-9:
+                continue
+            if any(_inside_triangle(points[k], a, b, c)
+                   for k in order if k not in {prev_i, curr_i, next_i}):
+                continue
+            triangles.append((prev_i, curr_i, next_i))
+            del order[i]
+            ear_found = True
+            break
+        if not ear_found:
+            return []
+    if len(order) == 3:
+        triangles.append((order[0], order[1], order[2]))
+    return triangles
+
+
+def _height(tags: dict[str, str]) -> float:
+    raw = tags.get("height", "")
+    try:
+        value = float(raw.lower().replace("meters", "").replace("meter", "").replace("m", "").strip())
+        if math.isfinite(value) and 0.5 <= value <= 250.0:
+            return value
+    except ValueError:
+        pass
+    try:
+        levels = float(tags.get("building:levels", ""))
+        if math.isfinite(levels) and 0.5 <= levels <= 80.0:
+            return levels * 3.0
+    except ValueError:
+        pass
+    return 9.0
+
+
+def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: float) -> bool:
+    if not rings:
+        return False
+    # First pass intentionally supports simple outer rings only. Preserve holes in OSM JSON;
+    # omit a polygon with holes rather than silently filling courtyards/lakes.
+    if len(rings) != 1:
+        return False
+    points = _clean_ring(rings[0])
+    triangles = triangulate(points)
+    if not triangles:
+        return False
+    for ia, ib, ic in triangles:
+        a, b, c = points[ia], points[ib], points[ic]
+        builder.triangle((a[0], y, a[1]), (b[0], y, b[1]), (c[0], y, c[1]),
+                         (0.0, 1.0, 0.0),
+                         (a[0] * 0.1, a[1] * 0.1), (b[0] * 0.1, b[1] * 0.1), (c[0] * 0.1, c[1] * 0.1))
+    return True
+
+
+def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float) -> bool:
+    if not rings or len(rings) != 1:
+        return False
+    points = _clean_ring(rings[0])
+    triangles = triangulate(points)
+    if not triangles:
+        return False
+    for ia, ib, ic in triangles:
+        a, b, c = points[ia], points[ib], points[ic]
+        builder.triangle((a[0], height, a[1]), (b[0], height, b[1]), (c[0], height, c[1]),
+                         (0.0, 1.0, 0.0))
+    ccw = _area(points) > 0
+    for i, a in enumerate(points):
+        b = points[(i + 1) % len(points)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dz)
+        if length < 1e-5:
+            continue
+        normal = (dz / length, 0.0, -dx / length) if ccw else (-dz / length, 0.0, dx / length)
+        p0, p1 = (a[0], 0.0, a[1]), (b[0], 0.0, b[1])
+        p2, p3 = (b[0], height, b[1]), (a[0], height, a[1])
+        u = length / 4.0
+        builder.triangle(p0, p1, p2, normal, (0, 0), (u, 0), (u, height / 4.0))
+        builder.triangle(p0, p2, p3, normal, (0, 0), (u, height / 4.0), (0, height / 4.0))
+    return True
+
+
+def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> int:
+    added = 0
+    half = width * 0.5
+    for i in range(len(coords) - 1):
+        ax, az = float(coords[i][0]), float(coords[i][1])
+        bx, bz = float(coords[i + 1][0]), float(coords[i + 1][1])
+        dx, dz = bx - ax, bz - az
+        length = math.hypot(dx, dz)
+        if length < 0.05:
+            continue
+        ox, oz = -dz / length * half, dx / length * half
+        a, b = (ax + ox, -0.03, az + oz), (ax - ox, -0.03, az - oz)
+        c, d = (bx - ox, -0.03, bz - oz), (bx + ox, -0.03, bz + oz)
+        builder.triangle(a, b, c, (0, 1, 0), (0, 0), (0, 1), (length / 5, 1))
+        builder.triangle(a, c, d, (0, 1, 0), (0, 0), (length / 5, 1), (length / 5, 0))
+        added += 1
+    return added
+
+
+def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
+    builders = {key: MeshBuilder() for key in MATERIALS}
+    skipped_polygons = 0
+    road_segments = 0
+    for road in world.get("roads", []):
+        tags = road.get("tags", {})
+        highway = tags.get("highway", "residential")
+        width = ROAD_WIDTHS.get(highway, 4.0)
+        try:
+            width = min(30.0, max(1.0, float(tags.get("width", width))))
+        except (TypeError, ValueError):
+            pass
+        road_segments += _add_road(builders["road"], road["geometry"]["coordinates"], width)
+
+    building_count = 0
+    for building in world.get("buildings", []):
+        if building.get("geometry", {}).get("type") != "Polygon":
+            skipped_polygons += 1
+            continue
+        if _extrude_building(builders["building"], building["geometry"]["coordinates"],
+                             _height(building.get("tags", {}))):
+            building_count += 1
+        else:
+            skipped_polygons += 1
+
+    green_count = 0
+    for feature in world.get("green_areas", []):
+        geometry = feature.get("geometry", {})
+        polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
+        for rings in polygons:
+            if _polygon_geometry(builders["green"], rings, -0.02):
+                green_count += 1
+            else:
+                skipped_polygons += 1
+
+    water_count = 0
+    for feature in world.get("water", []):
+        geometry = feature.get("geometry", {})
+        if geometry.get("type") == "LineString":
+            continue
+        polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
+        for rings in polygons:
+            if _polygon_geometry(builders["water"], rings, -0.01):
+                water_count += 1
+            else:
+                skipped_polygons += 1
+
+    binary = bytearray()
+    buffer_views = []
+    accessors = []
+    meshes = []
+    nodes = []
+    scene_meshes = []
+    for material_index, (key, builder) in enumerate(builders.items()):
+        if not builder.indices:
+            continue
+        while len(binary) % 4:
+            binary.append(0)
+        vertex_offset = len(binary)
+        flat_positions = []
+        for vertex in builder.vertices:
+            binary.extend(struct.pack("<8f", *vertex))
+            flat_positions.append(vertex[:3])
+        vertex_length = len(binary) - vertex_offset
+        vertex_view = len(buffer_views)
+        buffer_views.append({"buffer": 0, "byteOffset": vertex_offset, "byteLength": vertex_length, "byteStride": 32, "target": 34962})
+        position_min = [min(p[i] for p in flat_positions) for i in range(3)]
+        position_max = [max(p[i] for p in flat_positions) for i in range(3)]
+        position_accessor = len(accessors)
+        accessors.append({"bufferView": vertex_view, "byteOffset": 0, "componentType": 5126, "count": len(builder.vertices), "type": "VEC3", "min": position_min, "max": position_max})
+        normal_accessor = len(accessors)
+        accessors.append({"bufferView": vertex_view, "byteOffset": 12, "componentType": 5126, "count": len(builder.vertices), "type": "VEC3"})
+        uv_accessor = len(accessors)
+        accessors.append({"bufferView": vertex_view, "byteOffset": 24, "componentType": 5126, "count": len(builder.vertices), "type": "VEC2"})
+        while len(binary) % 4:
+            binary.append(0)
+        index_offset = len(binary)
+        for index in builder.indices:
+            binary.extend(struct.pack("<I", index))
+        index_view = len(buffer_views)
+        buffer_views.append({"buffer": 0, "byteOffset": index_offset, "byteLength": len(binary) - index_offset, "target": 34963})
+        index_accessor = len(accessors)
+        accessors.append({"bufferView": index_view, "byteOffset": 0, "componentType": 5125, "count": len(builder.indices), "type": "SCALAR", "min": [min(builder.indices)], "max": [max(builder.indices)]})
+        mesh_index = len(meshes)
+        meshes.append({"name": key, "primitives": [{"attributes": {"POSITION": position_accessor, "NORMAL": normal_accessor, "TEXCOORD_0": uv_accessor}, "indices": index_accessor, "material": material_index, "mode": 4}]})
+        nodes.append({"name": key, "mesh": mesh_index})
+        scene_meshes.append(mesh_index)
+
+    gltf = {
+        "asset": {"version": "2.0", "generator": "SUMY LIFE OSM sector builder"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": meshes,
+        "materials": [MATERIALS[key] for key, builder in builders.items() if builder.indices],
+        "buffers": [{"byteLength": len(binary), "uri": "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")}],
+        "bufferViews": buffer_views,
+        "accessors": accessors,
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(gltf, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    return {
+        "buildings_extruded": building_count,
+        "road_segments": road_segments,
+        "green_polygons": green_count,
+        "water_polygons": water_count,
+        "skipped_polygons": skipped_polygons,
+        "mesh_count": len(meshes),
+        "vertices": sum(len(builder.vertices) for builder in builders.values()),
+        "triangles": sum(len(builder.indices) // 3 for builder in builders.values()),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, help="SUMY LIFE intermediate JSON")
+    parser.add_argument("output", type=Path, help="glTF 2.0 output file")
+    args = parser.parse_args()
+    try:
+        world = json.loads(args.input.read_text(encoding="utf-8"))
+        counts = build_gltf(world, args.output)
+    except (OSError, ValueError, KeyError, TypeError, struct.error) as exc:
+        print(f"Sector build failed: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(counts, ensure_ascii=False, indent=2))
+    print(f"Wrote {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
