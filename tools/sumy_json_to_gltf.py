@@ -215,8 +215,8 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
 def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float, bounds: list[float] | None = None) -> bool:
     if not rings or len(rings) != 1:
         return False
-    points = _clean_ring(rings[0])
-    if len(points) > MAX_POLYGON_VERTICES:
+    points = _clip_ring(_clean_ring(rings[0]), bounds)
+    if len(points) < 3:
         return False
     triangles = triangulate(points)
     if not triangles:
