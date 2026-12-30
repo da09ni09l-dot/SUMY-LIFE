@@ -11,6 +11,7 @@ on:
         options:
           - sumy_centre
           - khimmistechko
+          - 9_mikroraion
           - 12_mikroraion
           - romenskyi_masyv
       area_slug:
@@ -84,6 +85,7 @@ jobs:
           presets = {
               "sumy_centre": ("Sumy — central sector", 50.9032, 34.7920, 50.9122, 34.8042),
               "khimmistechko": ("Суми — Хіммістечко", 50.8846, 34.8182, 50.8937, 34.8430),
+              "9_mikroraion": ("Суми — 9-й мікрорайон", 50.9040, 34.8110, 50.9180, 34.8350),
               "12_mikroraion": ("Суми — 12-й мікрорайон", 50.9020, 34.8280, 50.9150, 34.8500),
               "romenskyi_masyv": ("Суми — Роменський масив", 50.8840, 34.7440, 50.9020, 34.7700),
           }
