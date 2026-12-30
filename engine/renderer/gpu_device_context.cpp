@@ -329,6 +329,8 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
         return false;
     }
 
+    std::vector<bool> imageUsedAsBaseColor(scene.images.size(), false);
+    std::vector<bool> imageUsedAsNormal(scene.images.size(), false);
     for (const GltfMaterial& material : scene.materials) {
         for (const float component : material.baseColorFactor) {
             if (!std::isfinite(component)) {
@@ -336,10 +338,34 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
                 return false;
             }
         }
+        if (!std::isfinite(material.normalTextureScale)) {
+            lastError_ = "GPU scene material contains a non-finite normal texture scale";
+            return false;
+        }
         if (material.baseColorImageIndex < -1 ||
             (material.baseColorImageIndex >= 0 &&
              static_cast<size_t>(material.baseColorImageIndex) >= scene.images.size())) {
             lastError_ = "GPU scene material references a missing base-color image";
+            return false;
+        }
+        if (material.normalImageIndex < -1 ||
+            (material.normalImageIndex >= 0 &&
+             static_cast<size_t>(material.normalImageIndex) >= scene.images.size())) {
+            lastError_ = "GPU scene material references a missing normal-map image";
+            return false;
+        }
+        if (material.baseColorImageIndex >= 0)
+            imageUsedAsBaseColor[static_cast<size_t>(material.baseColorImageIndex)] = true;
+        if (material.normalImageIndex >= 0)
+            imageUsedAsNormal[static_cast<size_t>(material.normalImageIndex)] = true;
+    }
+    for (size_t imageIndex = 0; imageIndex < scene.images.size(); ++imageIndex) {
+        if (imageUsedAsBaseColor[imageIndex] && imageUsedAsNormal[imageIndex]) {
+            lastError_ = "GPU scene cannot use one glTF image as both sRGB base color and linear normal map";
+            return false;
+        }
+        if (imageUsedAsNormal[imageIndex] && !scene.images[imageIndex].linearData) {
+            lastError_ = "GPU scene normal-map image is not marked as linear data";
             return false;
         }
     }
@@ -441,9 +467,18 @@ bool GpuDeviceContext::uploadScene(const GltfSceneData& scene) {
             return false;
         }
 
-        SDL_GPUTextureFormat textureFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+        SDL_GPUTextureFormat textureFormat = sourceImage.linearData
+            ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM
+            : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
         if (!SDL_GPUTextureSupportsFormat(device_, textureFormat, SDL_GPU_TEXTURETYPE_2D,
                                           SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+            if (sourceImage.linearData) {
+                lastError_ = "GPU does not support linear RGBA8 textures required for normal maps";
+                cleanupUploads();
+                sceneInstances_.clear();
+                sceneMeshRanges_.clear();
+                return false;
+            }
             textureFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
             if (!SDL_GPUTextureSupportsFormat(device_, textureFormat, SDL_GPU_TEXTURETYPE_2D,
                                               SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
@@ -733,7 +768,7 @@ bool GpuDeviceContext::createMeshPipeline(const SDL_GPUTextureFormat colorFormat
     fi.format = format;
     fi.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     fi.num_uniform_buffers = 1;
-    fi.num_samplers = 1;
+    fi.num_samplers = 2;
     SDL_GPUShader* vs = SDL_CreateGPUShader(device_, &vi);
     SDL_GPUShader* fs = SDL_CreateGPUShader(device_, &fi);
     SDL_free(vertexBytes);
@@ -925,9 +960,10 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         if (!sceneInstances_.empty()) {
             for (const GltfMeshInstance& instance : sceneInstances_) {
                 const MeshRange& meshRange = sceneMeshRanges_[instance.meshIndex];
-                float transformUniform[32]{};
+                float transformUniform[48]{};
                 float* modelViewProjection = transformUniform;
                 float* normalMatrix = transformUniform + 16;
+                float* modelMatrix = transformUniform + 32;
                 for (int row = 0; row < 4; ++row) {
                     for (int column = 0; column < 4; ++column) {
                         float value = 0.0F;
@@ -972,6 +1008,12 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                 normalMatrix[9] = c21 * inverseDeterminant;
                 normalMatrix[10] = c22 * inverseDeterminant;
                 normalMatrix[15] = 1.0F;
+                for (int row = 0; row < 4; ++row) {
+                    for (int column = 0; column < 4; ++column) {
+                        modelMatrix[row * 4 + column] =
+                            instance.worldTransform[column * 4 + row];
+                    }
+                }
                 SDL_PushGPUVertexUniformData(commandBuffer, 0, transformUniform,
                                              static_cast<Uint32>(sizeof(transformUniform)));
 
@@ -981,8 +1023,8 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                         scenePrimitiveRanges_[meshRange.firstPrimitive + primitiveOffset];
                     float materialUniform[8] = {1.0F, 1.0F, 1.0F, 1.0F,
                                                 0.0F, 1.0F, 1.0F, 0.0F};
-                    SDL_GPUTexture* selectedTexture =
-                        sceneTextures_.empty() ? fallbackWhiteTexture_ : sceneTextures_.front();
+                    SDL_GPUTexture* selectedTexture = fallbackWhiteTexture_;
+                    SDL_GPUTexture* selectedNormalTexture = fallbackWhiteTexture_;
                     if (primitive.materialIndex >= 0) {
                         const GltfMaterial& material =
                             sceneMaterials_[static_cast<size_t>(primitive.materialIndex)];
@@ -997,16 +1039,23 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                                 sceneTextures_[static_cast<size_t>(material.baseColorImageIndex)];
                             materialUniform[4] = 1.0F;
                         }
+                        if (material.normalImageIndex >= 0 &&
+                            static_cast<size_t>(material.normalImageIndex) < sceneTextures_.size()) {
+                            selectedNormalTexture =
+                                sceneTextures_[static_cast<size_t>(material.normalImageIndex)];
+                            materialUniform[7] = material.normalTextureScale;
+                        }
                     }
                     SDL_PushGPUFragmentUniformData(commandBuffer, 0, materialUniform,
                                                    static_cast<Uint32>(sizeof(materialUniform)));
                     SDL_GPUSampler* activeSampler =
                         sceneSampler_ != nullptr ? sceneSampler_ : fallbackSampler_;
                     if (selectedTexture != nullptr && activeSampler != nullptr) {
-                        const SDL_GPUTextureSamplerBinding textureBinding{
-                            selectedTexture, activeSampler
+                        const SDL_GPUTextureSamplerBinding textureBindings[] = {
+                            {selectedTexture, activeSampler},
+                            {selectedNormalTexture, activeSampler}
                         };
-                        SDL_BindGPUFragmentSamplers(renderPass, 0, &textureBinding, 1);
+                        SDL_BindGPUFragmentSamplers(renderPass, 0, textureBindings, 2);
                     }
                     SDL_DrawGPUIndexedPrimitives(renderPass, primitive.indexCount, 1,
                                                  primitive.firstIndex, primitive.vertexOffset, 0);
@@ -1015,7 +1064,7 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
         } else {
             const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
                                               0.0F, 1.0F, 1.0F, 0.0F};
-            float transformUniform[32]{};
+            float transformUniform[48]{};
             for (int component = 0; component < 16; ++component) {
                 transformUniform[component] = projection[component];
             }
@@ -1023,6 +1072,10 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
             transformUniform[21] = 1.0F;
             transformUniform[26] = 1.0F;
             transformUniform[31] = 1.0F;
+            transformUniform[32] = 1.0F;
+            transformUniform[37] = 1.0F;
+            transformUniform[42] = 1.0F;
+            transformUniform[47] = 1.0F;
             SDL_PushGPUVertexUniformData(commandBuffer, 0, transformUniform,
                                          static_cast<Uint32>(sizeof(transformUniform)));
             SDL_PushGPUFragmentUniformData(commandBuffer, 0, defaultMaterial,
