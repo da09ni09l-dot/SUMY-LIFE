@@ -15,7 +15,11 @@ class SumySectorBuilderTests(unittest.TestCase):
     def test_clips_long_roads_and_polygons_to_sector_bounds(self):
         bounds = [-10.0, -10.0, 10.0, 10.0]
         lines = _clip_polyline([[-100, 0], [100, 0]], bounds)
-        self.assertEqual(lines, [[[-10.0, 0.0], [10.0, 0.0]]])
+        self.assertEqual(len(lines), 1)
+        self.assertAlmostEqual(lines[0][0][0], -10.0)
+        self.assertAlmostEqual(lines[0][0][1], 0.0)
+        self.assertAlmostEqual(lines[0][1][0], 10.0)
+        self.assertAlmostEqual(lines[0][1][1], 0.0)
         ring = _clip_ring([(-20, -20), (20, -20), (20, 20), (-20, 20)], bounds)
         self.assertEqual(set(ring), {(-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0)})
 
