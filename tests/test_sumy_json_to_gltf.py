@@ -22,8 +22,14 @@ class SumySectorBuilderTests(unittest.TestCase):
                 "tags": {"building": "apartments", "building:levels": "4"},
                 "geometry": {"type": "Polygon", "coordinates": [[[2, 2], [12, 2], [12, 10], [2, 10], [2, 2]]]}
             }],
-            "green_areas": [],
-            "water": [],
+            "green_areas": [{
+                "tags": {"leisure": "park"},
+                "geometry": {"type": "Polygon", "coordinates": [[[22, 2], [28, 2], [28, 8], [22, 8], [22, 2]]]}
+            }],
+            "water": [{
+                "tags": {"waterway": "stream"},
+                "geometry": {"type": "LineString", "coordinates": [[0, 5], [20, 5]]}
+            }],
         }
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "sector.gltf"
@@ -31,9 +37,14 @@ class SumySectorBuilderTests(unittest.TestCase):
             gltf = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(counts["buildings_extruded"], 1)
         self.assertEqual(counts["road_segments"], 2)
-        self.assertEqual(counts["mesh_count"], 2)
+        self.assertEqual(counts["waterway_segments"], 1)
+        self.assertEqual(counts["green_polygons"], 1)
+        self.assertEqual(counts["mesh_count"], 4)
         self.assertTrue(gltf["buffers"][0]["uri"].startswith("data:application/octet-stream;base64,"))
         self.assertEqual(gltf["asset"]["version"], "2.0")
+        self.assertTrue(all("pbrMetallicRoughness" in material for material in gltf["materials"]))
+        self.assertTrue(all(primitive["material"] < len(gltf["materials"])
+                            for mesh in gltf["meshes"] for primitive in mesh["primitives"]))
         self.assertGreater(counts["triangles"], 0)
 
 
