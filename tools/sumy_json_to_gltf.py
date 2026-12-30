@@ -18,6 +18,8 @@ MATERIALS = {
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
     "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
     "window": {"name": "Blue-grey exterior glazing", "pbrMetallicRoughness": {"baseColorFactor": [0.20, 0.34, 0.40, 1.0], "metallicFactor": 0.18, "roughnessFactor": 0.28}},
+    "sidewalk": {"name": "Concrete sidewalk", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.47, 0.43, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}},
+    "curb": {"name": "Concrete curb", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.60, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -278,6 +280,40 @@ def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]],
     return added
 
 
+def _add_road_edges(sidewalk: MeshBuilder, curb: MeshBuilder,
+                    coords: list[list[float]], road_width: float) -> tuple[int, int]:
+    """Create paired sidewalk strips and raised curb bands beside each road segment."""
+    sidewalk_segments = 0
+    curb_segments = 0
+    half = road_width * 0.5
+    curb_width = 0.18
+    sidewalk_width = 1.65
+    for i in range(len(coords) - 1):
+        ax, az = float(coords[i][0]), float(coords[i][1])
+        bx, bz = float(coords[i + 1][0]), float(coords[i + 1][1])
+        dx, dz = bx - ax, bz - az
+        length = math.hypot(dx, dz)
+        if length < 1.0:
+            continue
+        nx, nz = -dz / length, dx / length
+        for side in (-1.0, 1.0):
+            def point(t: float, offset: float, y: float) -> tuple[float, float, float]:
+                return (ax + dx * t + nx * offset * side, y,
+                        az + dz * t + nz * offset * side)
+            inner, outer = half, half + curb_width
+            c0, c1 = point(0.0, inner, 0.09), point(1.0, inner, 0.09)
+            c2, c3 = point(1.0, outer, 0.09), point(0.0, outer, 0.09)
+            curb.triangle(c0, c1, c2, (0.0, 1.0, 0.0))
+            curb.triangle(c0, c2, c3, (0.0, 1.0, 0.0))
+            curb_segments += 1
+            s0, s1 = point(0.0, outer, 0.045), point(1.0, outer, 0.045)
+            s2, s3 = point(1.0, outer + sidewalk_width, 0.045), point(0.0, outer + sidewalk_width, 0.045)
+            sidewalk.triangle(s0, s1, s2, (0.0, 1.0, 0.0))
+            sidewalk.triangle(s0, s2, s3, (0.0, 1.0, 0.0))
+            sidewalk_segments += 1
+    return sidewalk_segments, curb_segments
+
+
 def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> int:
     added = 0
     half = width * 0.5
@@ -302,6 +338,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     clip_bounds = world.get("clip_bounds_m")
     skipped_polygons = 0
     road_segments = 0
+    sidewalk_segments = 0
+    curb_segments = 0
     for road in world.get("roads", []):
         tags = road.get("tags", {})
         highway = tags.get("highway", "residential")
@@ -312,6 +350,9 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             pass
         for line in _clip_polyline(road["geometry"]["coordinates"], clip_bounds):
             road_segments += _add_road(builders["road"], line, width)
+            side_count, curb_count = _add_road_edges(builders["sidewalk"], builders["curb"], line, width)
+            sidewalk_segments += side_count
+            curb_segments += curb_count
 
     building_count = 0
     window_count = 0
@@ -420,6 +461,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "buildings_extruded": building_count,
         "facade_window_panels": window_count,
         "road_segments": road_segments,
+        "sidewalk_segments": sidewalk_segments,
+        "curb_segments": curb_segments,
         "green_polygons": green_count,
         "water_polygons": water_count,
         "waterway_segments": waterway_segments,
