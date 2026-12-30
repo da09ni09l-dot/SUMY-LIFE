@@ -20,6 +20,8 @@ MATERIALS = {
     "window": {"name": "Blue-grey exterior glazing", "pbrMetallicRoughness": {"baseColorFactor": [0.20, 0.34, 0.40, 1.0], "metallicFactor": 0.18, "roughnessFactor": 0.28}},
     "sidewalk": {"name": "Concrete sidewalk", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.47, 0.43, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}},
     "curb": {"name": "Concrete curb", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.60, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
+    "door": {"name": "Exterior entrance door", "pbrMetallicRoughness": {"baseColorFactor": [0.22, 0.16, 0.11, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.72}},
+    "doorframe": {"name": "Entrance door frame", "pbrMetallicRoughness": {"baseColorFactor": [0.60, 0.56, 0.47, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.82}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -215,7 +217,10 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
     return True
 
 
-def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float, bounds: list[float] | None = None) -> bool:
+def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float,
+                      bounds: list[float] | None = None,
+                      door_builder: MeshBuilder | None = None,
+                      frame_builder: MeshBuilder | None = None) -> bool:
     if not rings or len(rings) != 1:
         return False
     points = _clip_ring(_clean_ring(rings[0]), bounds)
@@ -228,6 +233,11 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
         a, b, c = points[ia], points[ib], points[ic]
         builder.triangle((a[0], height, a[1]), (c[0], height, c[1]), (b[0], height, b[1]),
                          (0.0, 1.0, 0.0))
+    edges = [(math.dist(points[i], points[(i + 1) % len(points)]), i)
+             for i in range(len(points))]
+    longest, door_edge = max(edges) if edges else (0.0, -1)
+    if longest < 2.4:
+        door_edge = -1
     ccw = _area(points) > 0
     for i, a in enumerate(points):
         b = points[(i + 1) % len(points)]
@@ -236,15 +246,42 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
         if length < 1e-5:
             continue
         normal = (dz / length, 0.0, -dx / length) if ccw else (-dz / length, 0.0, dx / length)
-        p0, p1 = (a[0], 0.0, a[1]), (b[0], 0.0, b[1])
-        p2, p3 = (b[0], height, b[1]), (a[0], height, a[1])
-        u = length / 4.0
-        if ccw:
-            builder.triangle(p0, p2, p1, normal, (0, 0), (u, height / 4.0), (u, 0))
-            builder.triangle(p0, p3, p2, normal, (0, 0), (0, height / 4.0), (u, height / 4.0))
-        else:
-            builder.triangle(p0, p1, p2, normal, (0, 0), (u, 0), (u, height / 4.0))
-            builder.triangle(p0, p2, p3, normal, (0, 0), (u, height / 4.0), (0, height / 4.0))
+
+        def point(t: float, y: float, inset: float = 0.0) -> tuple[float, float, float]:
+            return (a[0] + dx * t + normal[0] * inset, y,
+                    a[1] + dz * t + normal[2] * inset)
+
+        def quad(target: MeshBuilder, t0: float, t1: float, y0: float, y1: float,
+                 inset: float = 0.0) -> None:
+            q0, q1 = point(t0, y0, inset), point(t1, y0, inset)
+            q2, q3 = point(t1, y1, inset), point(t0, y1, inset)
+            if ccw:
+                target.triangle(q0, q2, q1, normal)
+                target.triangle(q0, q3, q2, normal)
+            else:
+                target.triangle(q0, q1, q2, normal)
+                target.triangle(q0, q2, q3, normal)
+
+        if i != door_edge:
+            quad(builder, 0.0, 1.0, 0.0, height)
+            continue
+        door_width = min(1.05, length * 0.42)
+        half_t = door_width / (2.0 * length)
+        t0, t1 = 0.5 - half_t, 0.5 + half_t
+        door_height = min(2.1, height * 0.72)
+        # The wall is split around the entrance, leaving a true walk-through opening.
+        quad(builder, 0.0, t0, 0.0, height)
+        quad(builder, t1, 1.0, 0.0, height)
+        quad(builder, t0, t1, door_height, height)
+        if frame_builder is not None:
+            jamb_t = 0.075 / length
+            quad(frame_builder, t0, min(t0 + jamb_t, t1), 0.0, door_height, 0.035)
+            quad(frame_builder, max(t1 - jamb_t, t0), t1, 0.0, door_height, 0.035)
+            quad(frame_builder, t0, t1, door_height - 0.075, door_height, 0.035)
+        if door_builder is not None:
+            # Kept as a separate leaf mesh for future hinge animation and interaction.
+            quad(door_builder, t0 + 0.035 / length, t1 - 0.035 / length,
+                 0.035, door_height - 0.035, -0.025)
     return True
 
 
@@ -365,7 +402,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         for rings in polygons:
             height = _height(building.get("tags", {}))
             clipped_rings = [_clip_ring(_clean_ring(rings[0]), clip_bounds)] if rings else []
-            if _extrude_building(builders["building"], rings, height, clip_bounds):
+            if _extrude_building(builders["building"], rings, height, clip_bounds, builders["door"], builders["doorframe"]):
                 building_count += 1
                 if clipped_rings and len(clipped_rings[0]) >= 3:
                     window_count += _add_facade_windows(builders["window"], clipped_rings[0], height)
