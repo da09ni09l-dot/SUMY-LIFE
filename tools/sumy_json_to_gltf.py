@@ -22,6 +22,8 @@ MATERIALS = {
     "curb": {"name": "Concrete curb", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.60, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
     "door": {"name": "Exterior entrance door", "pbrMetallicRoughness": {"baseColorFactor": [0.22, 0.16, 0.11, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.72}},
     "doorframe": {"name": "Entrance door frame", "pbrMetallicRoughness": {"baseColorFactor": [0.60, 0.56, 0.47, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.82}},
+    "entrance_steps": {"name": "Concrete entrance steps", "pbrMetallicRoughness": {"baseColorFactor": [0.43, 0.42, 0.39, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.94}},
+    "entrance_canopy": {"name": "Entrance canopy metal and concrete", "pbrMetallicRoughness": {"baseColorFactor": [0.28, 0.30, 0.31, 1.0], "metallicFactor": 0.12, "roughnessFactor": 0.7}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -285,6 +287,48 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
     return True
 
 
+def _add_entrance_details(steps: MeshBuilder, canopy: MeshBuilder,
+                          points: list[tuple[float, float]]) -> bool:
+    """Add a raised stoop and canopy aligned to the generated entrance wall."""
+    if len(points) < 3:
+        return False
+    edges = [(math.dist(points[i], points[(i + 1) % len(points)]), i)
+             for i in range(len(points))]
+    length, edge_index = max(edges) if edges else (0.0, -1)
+    if length < 2.4:
+        return False
+    a, b = points[edge_index], points[(edge_index + 1) % len(points)]
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    tangent_len = math.hypot(dx, dz)
+    if tangent_len < 1e-5:
+        return False
+    tx, tz = dx / tangent_len, dz / tangent_len
+    ccw = _area(points) > 0
+    nx, nz = ((dz / tangent_len, -dx / tangent_len) if ccw
+              else (-dz / tangent_len, dx / tangent_len))
+    half_width = min(0.78, length * 0.2)
+    center_x, center_z = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
+
+    def rect(target: MeshBuilder, depth0: float, depth1: float,
+             y: float, thickness: float) -> None:
+        p0 = (center_x - tx * half_width + nx * depth0, y, center_z - tz * half_width + nz * depth0)
+        p1 = (center_x + tx * half_width + nx * depth0, y, center_z + tz * half_width + nz * depth0)
+        p2 = (center_x + tx * half_width + nx * depth1, y, center_z + tz * half_width + nz * depth1)
+        p3 = (center_x - tx * half_width + nx * depth1, y, center_z - tz * half_width + nz * depth1)
+        target.triangle(p0, p1, p2, (0.0, 1.0, 0.0))
+        target.triangle(p0, p2, p3, (0.0, 1.0, 0.0))
+        if thickness > 0:
+            q0, q1 = (p0[0], y - thickness, p0[2]), (p1[0], y - thickness, p1[2])
+            target.triangle(p0, q0, q1, (nx, 0.0, nz))
+            target.triangle(p0, q1, p1, (nx, 0.0, nz))
+
+    rect(steps, 0.05, 0.34, 0.13, 0.06)
+    rect(steps, 0.34, 0.63, 0.19, 0.06)
+    rect(steps, 0.63, 0.92, 0.25, 0.06)
+    rect(canopy, 0.0, 0.92, 2.38, 0.10)
+    return True
+
+
 def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> int:
     """Add restrained low-poly window panels to each exterior wall."""
     added = 0
@@ -393,6 +437,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
 
     building_count = 0
     entrance_count = 0
+    entrance_detail_count = 0
     window_count = 0
     for building in world.get("buildings", []):
         geometry = building.get("geometry", {})
@@ -409,6 +454,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
                     math.dist(clipped_rings[0][i], clipped_rings[0][(i + 1) % len(clipped_rings[0])])
                     for i in range(len(clipped_rings[0]))) >= 2.4:
                     entrance_count += 1
+                    if _add_entrance_details(builders["entrance_steps"], builders["entrance_canopy"], clipped_rings[0]):
+                        entrance_detail_count += 1
                 if clipped_rings and len(clipped_rings[0]) >= 3:
                     window_count += _add_facade_windows(builders["window"], clipped_rings[0], height)
             else:
@@ -502,6 +549,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     return {
         "buildings_extruded": building_count,
         "entrance_doors": entrance_count,
+        "entrance_details": entrance_detail_count,
         "facade_window_panels": window_count,
         "road_segments": road_segments,
         "sidewalk_segments": sidewalk_segments,
