@@ -14,6 +14,7 @@ from typing import Any
 MATERIALS = {
     "road": {"name": "Asphalt", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92}},
     "building": {"name": "Building plaster", "pbrMetallicRoughness": {"baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
+    "roof_detail": {"name": "Flat roof parapet and coping", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.46, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}},
     "green": {"name": "Grass", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}},
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
     "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
@@ -225,7 +226,8 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
 def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float,
                       bounds: list[float] | None = None,
                       door_builder: MeshBuilder | None = None,
-                      frame_builder: MeshBuilder | None = None) -> bool:
+                      frame_builder: MeshBuilder | None = None,
+                      roof_builder: MeshBuilder | None = None) -> bool:
     if not rings or len(rings) != 1:
         return False
     points = _clip_ring(_clean_ring(rings[0]), bounds)
@@ -266,6 +268,17 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
             else:
                 target.triangle(q0, q1, q2, normal)
                 target.triangle(q0, q2, q3, normal)
+        if roof_builder is not None:
+            # Low perimeter parapet gives flat-roof apartment blocks a readable silhouette.
+            quad(roof_builder, 0.0, 1.0, height, height + 0.22)
+            # Narrow coping strip on top of the parapet.
+            outer0 = point(0.0, height + 0.22, 0.0)
+            outer1 = point(1.0, height + 0.22, 0.0)
+            inner1 = point(1.0, height + 0.22, -0.14)
+            inner0 = point(0.0, height + 0.22, -0.14)
+            roof_builder.triangle(outer0, outer1, inner1, (0.0, 1.0, 0.0))
+            roof_builder.triangle(outer0, inner1, inner0, (0.0, 1.0, 0.0))
+
 
         if i != door_edge:
             quad(builder, 0.0, 1.0, 0.0, height)
@@ -497,7 +510,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         for rings in polygons:
             height = _height(building.get("tags", {}))
             clipped_rings = [_clip_ring(_clean_ring(rings[0]), clip_bounds)] if rings else []
-            if _extrude_building(builders["building"], rings, height, clip_bounds, builders["door"], builders["doorframe"]):
+            if _extrude_building(builders["building"], rings, height, clip_bounds,
+                                 builders["door"], builders["doorframe"], builders["roof_detail"]):
                 building_count += 1
                 if clipped_rings and len(clipped_rings[0]) >= 3 and max(
                     math.dist(clipped_rings[0][i], clipped_rings[0][(i + 1) % len(clipped_rings[0])])
@@ -626,6 +640,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "water_polygons": water_count,
         "waterway_segments": waterway_segments,
         "bus_stop_signs": bus_stop_count,
+        "roof_parapet_buildings": building_count,
         "skipped_polygons": skipped_polygons,
         "mesh_count": len(meshes),
         "vertices": sum(len(builder.vertices) for builder in builders.values()),
