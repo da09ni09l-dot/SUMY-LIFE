@@ -12,6 +12,8 @@ area(3603678531)->.sumy;
   way(area.sumy)["shop"];
   way(area.sumy)["tourism"];
   way(area.sumy)["historic"];
+  relation(area.sumy)["type"="multipolygon"];
+  relation(area.sumy)["type"="boundary"];
   node(area.sumy)["amenity"];
   node(area.sumy)["shop"];
   node(area.sumy)["public_transport"];
