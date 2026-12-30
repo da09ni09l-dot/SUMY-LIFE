@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.sumy_json_to_gltf import build_gltf, triangulate
+from tools.sumy_json_to_gltf import build_gltf, triangulate, _clip_polyline, _clip_ring
 
 
 class SumySectorBuilderTests(unittest.TestCase):
@@ -11,6 +11,13 @@ class SumySectorBuilderTests(unittest.TestCase):
         points = [(0, 0), (3, 0), (3, 3), (1.5, 1), (0, 3)]
         triangles = triangulate(points)
         self.assertEqual(len(triangles), len(points) - 2)
+
+    def test_clips_long_roads_and_polygons_to_sector_bounds(self):
+        bounds = [-10.0, -10.0, 10.0, 10.0]
+        lines = _clip_polyline([[-100, 0], [100, 0]], bounds)
+        self.assertEqual(lines, [[[-10.0, 0.0], [10.0, 0.0]]])
+        ring = _clip_ring([(-20, -20), (20, -20), (20, 20), (-20, 20)], bounds)
+        self.assertEqual(set(ring), {(-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0)})
 
     def test_builds_embedded_gltf_with_extruded_building_and_road(self):
         world = {
