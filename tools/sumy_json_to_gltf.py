@@ -217,9 +217,14 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
                 skipped_polygons += 1
 
     water_count = 0
+    waterway_segments = 0
     for feature in world.get("water", []):
         geometry = feature.get("geometry", {})
         if geometry.get("type") == "LineString":
+            tags = feature.get("tags", {})
+            waterway = tags.get("waterway", "stream")
+            width = {"river": 18.0, "canal": 6.0, "stream": 2.5, "drain": 1.5, "ditch": 1.5}.get(waterway, 2.5)
+            waterway_segments += _add_road(builders["water"], geometry.get("coordinates", []), width)
             continue
         polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
         for rings in polygons:
@@ -290,6 +295,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "road_segments": road_segments,
         "green_polygons": green_count,
         "water_polygons": water_count,
+        "waterway_segments": waterway_segments,
         "skipped_polygons": skipped_polygons,
         "mesh_count": len(meshes),
         "vertices": sum(len(builder.vertices) for builder in builders.values()),
