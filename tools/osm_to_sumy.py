@@ -2,7 +2,8 @@
 """Convert an OpenStreetMap XML extract into SUMY LIFE's local metric JSON.
 
 This is an offline build tool. It does not make network requests and does not
-consume rendered map tiles. OSM data attribution is retained in the output.
+consume rendered map tiles. All district sectors use the same Sumy-centered metric
+projection so neighboring extracts can later be assembled. OSM attribution is retained.
 """
 from __future__ import annotations
 
