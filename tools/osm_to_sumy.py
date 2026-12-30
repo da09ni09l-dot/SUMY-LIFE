@@ -52,7 +52,7 @@ def _is_area(tags: dict[str, str]) -> bool:
             or tags.get("landuse") in {"grass", "forest", "meadow", "residential", "industrial", "commercial", "retail"}
             or tags.get("leisure") in {"park", "garden", "playground", "recreation_ground"}
             or tags.get("natural") in {"wood", "grassland", "scrub", "heath", "water"}
-            or tags.get("water") is not None)
+            or tags.get("water") is not None or tags.get("waterway") in {"riverbank", "dock", "boatyard"})
 
 
 def _feature(osm_id: str, tags: dict[str, str], geometry: dict[str, Any]) -> dict[str, Any]:
@@ -126,6 +126,8 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
             for ref in refs:
                 if ref in nodes:
                     road_nodes.setdefault(ref, {"id": ref, "position": list(nodes[ref]), "ways": []})["ways"].append(osm_id)
+        elif tags.get("waterway") in {"river", "stream", "canal", "drain", "ditch"}:
+            water.append(_feature(osm_id, tags, {"type": "LineString", "coordinates": [list(p) for p in coords]}))
         elif is_closed and _is_area(tags):
             item = _feature(osm_id, tags, {"type": "Polygon", "coordinates": [[list(p) for p in coords]]})
             if "building" in tags:
