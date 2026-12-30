@@ -35,6 +35,11 @@ FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
     <nd ref="1"/><nd ref="2"/>
     <tag k="waterway" v="stream"/>
   </way>
+  <way id="50">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="amenity" v="school"/>
+    <tag k="name" v="Тестова школа"/>
+  </way>
 </osm>
 """
 
