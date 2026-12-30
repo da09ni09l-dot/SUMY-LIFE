@@ -1,6 +1,14 @@
 # Development Progress
 
 
+## Public transport stop geometry — 2026-12-30
+
+The OSM-to-glTF sector generator now turns mapped bus-stop / public-transport platform nodes into a simple upright 3D blue stop sign. Stop points are checked against the sector bounds, included in a dedicated material mesh, and counted in the generated sector statistics. A regression test verifies the sign mesh and count.
+
+Implementation commits: `2a61300` (generator), `3f6037c` (test).
+
+Limitations: this is visual stop infrastructure only. It does not yet contain route numbers, timetables, trolleybus/bus vehicle models, passenger behavior, or live GPS. Route geometry and stop assignments must be verified before being treated as in-game transit data.
+
 ## Sumy geographic data pipeline — first implementation slice
 
 Updated: 2026-12-30.
