@@ -52,7 +52,8 @@ def _is_area(tags: dict[str, str]) -> bool:
             or tags.get("landuse") in {"grass", "forest", "meadow", "residential", "industrial", "commercial", "retail"}
             or tags.get("leisure") in {"park", "garden", "playground", "recreation_ground"}
             or tags.get("natural") in {"wood", "grassland", "scrub", "heath", "water"}
-            or tags.get("water") is not None or tags.get("waterway") in {"riverbank", "dock", "boatyard"})
+            or tags.get("water") is not None or tags.get("waterway") in {"riverbank", "dock", "boatyard"}
+            or bool(POI_KEYS.intersection(tags)))
 
 
 def _feature(osm_id: str, tags: dict[str, str], geometry: dict[str, Any]) -> dict[str, Any]:
@@ -140,6 +141,8 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
                 green.append(item)
             elif tags.get("landuse") in {"residential", "industrial", "commercial", "retail"}:
                 other_areas.append(item)
+            elif POI_KEYS.intersection(tags):
+                pois.append(item)
             else:
                 other_areas.append(item)
         elif POI_KEYS.intersection(tags) or tags.get("highway") == "bus_stop":
