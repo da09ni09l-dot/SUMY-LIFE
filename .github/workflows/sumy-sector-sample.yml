@@ -64,7 +64,7 @@ jobs:
       WEST_OVERRIDE: ${{ inputs.west || '' }}
       NORTH_OVERRIDE: ${{ inputs.north || '' }}
       EAST_OVERRIDE: ${{ inputs.east || '' }}
-      PRESET: ${{ inputs.preset || 'sumy_centre' }}
+      PRESET: ${{ inputs.preset || 'khimmistechko' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -210,7 +210,7 @@ jobs:
       - name: Upload generated Sumy sector
         uses: actions/upload-artifact@v4
         with:
-          name: sumy-${{ inputs.preset || 'sumy_centre' }}-3d-sector
+          name: sumy-${{ inputs.preset || 'khimmistechko' }}-3d-sector
           path: build/**
           if-no-files-found: error
           retention-days: 14
