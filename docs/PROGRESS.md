@@ -11,7 +11,8 @@ Updated: 2026-12-30.
 - [x] Extract road centerlines and shared road-graph nodes, building footprints, mapped water features/river centerlines, green areas, public-place geometry and tagged POIs.
 - [x] Preserve OSM source IDs/tags and include ODbL attribution metadata in generated output.
 - [x] Add Python unit tests for local projection, feature conversion and malformed XML; wire them into Windows CI.
-- [ ] Confirm the latest Windows CI run for the converter and existing C++ build/CTest.
+- [x] Run the OSM converter's three Python regression tests successfully in Windows CI (run 52712016453, test step passed).
+- [ ] Confirm the Windows CMake configure, C++ build and existing CTest steps; they were still running when this progress note was updated.
 - [ ] Download and review a real Sumy OSM extract; no city extract has been committed or converted yet.
 - [ ] Add OSM relation multipolygon assembly (outer/inner rings), including relation-based water and land-use areas.
 - [ ] Generate sector-ready geometry/glTF and connect it to the regular gameplay camera and collision/navigation systems.
