@@ -59,6 +59,16 @@ jobs:
           world = json.loads((root / "sumy_centre_sample.json").read_text(encoding="utf-8"))
           gltf = json.loads((root / "sumy_centre_sample.gltf").read_text(encoding="utf-8"))
           source = root / "sumy_centre_sample.osm"
+          mesh_stats = []
+          total_vertices = 0
+          total_triangles = 0
+          for mesh in gltf.get("meshes", []):
+              primitive = mesh["primitives"][0]
+              vertex_count = gltf["accessors"][primitive["attributes"]["POSITION"]]["count"]
+              triangle_count = gltf["accessors"][primitive["indices"]]["count"] // 3
+              mesh_stats.append({"mesh": mesh["name"], "vertices": vertex_count, "triangles": triangle_count})
+              total_vertices += vertex_count
+              total_triangles += triangle_count
           manifest = {
               "world": "Sumy, Ukraine — central sample sector",
               "source": "OpenStreetMap contributors",
@@ -70,6 +80,9 @@ jobs:
               "gltf_mesh_count": len(gltf.get("meshes", [])),
               "gltf_material_count": len(gltf.get("materials", [])),
               "gltf_buffer_bytes": gltf["buffers"][0]["byteLength"] if gltf.get("buffers") else 0,
+              "gltf_vertices": total_vertices,
+              "gltf_triangles": total_triangles,
+              "mesh_stats": mesh_stats,
               "limitations": [
                   "Initial blockout only; not final art.",
                   "Building heights use OSM height/levels or a 9 m placeholder.",
@@ -80,6 +93,14 @@ jobs:
           }
           (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\nLicense: ODbL-1.0\n", encoding="utf-8")
+          (root / "README.txt").write_text(
+              "SUMY LIFE — first central Sumy 3D blockout\\n"
+              "Files: sumy_centre_sample.osm (raw source), sumy_centre_sample.json (projected features), "
+              "sumy_centre_sample.gltf (3D blockout), manifest.json (counts and limitations).\\n"
+              "The glTF contains embedded geometry and can be opened in a glTF 2.0 viewer. "
+              "This is a blockout, not the final in-game renderer.\\n"
+              + manifest["attribution"] + "\\nLicense: ODbL-1.0\\n",
+              encoding="utf-8")
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
 
@@ -93,5 +114,6 @@ jobs:
             build/sumy-sector/sumy_centre_sample.gltf
             build/sumy-sector/manifest.json
             build/sumy-sector/ATTRIBUTION.txt
+            build/sumy-sector/README.txt
           if-no-files-found: error
           retention-days: 14
