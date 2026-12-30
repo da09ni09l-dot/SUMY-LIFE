@@ -1,5 +1,23 @@
 # Development Progress
 
+
+## Sumy geographic data pipeline — first implementation slice
+
+Updated: 2026-12-30.
+
+- [x] Identify the Sumy OpenStreetMap city relation (relation 3678531) and create an Overpass extraction query for roads, building ways, land use, green areas, waterways, public places and transit stop nodes.
+- [x] Add a small central-Sumy sample query for safe converter smoke tests.
+- [x] Add `tools/osm_to_sumy.py`, an offline OSM XML converter that projects WGS84 coordinates into local metric coordinates around Sumy and emits a versioned JSON intermediate dataset.
+- [x] Extract road centerlines and shared road-graph nodes, building footprints, mapped water features/river centerlines, green areas, public-place geometry and tagged POIs.
+- [x] Preserve OSM source IDs/tags and include ODbL attribution metadata in generated output.
+- [x] Add Python unit tests for local projection, feature conversion and malformed XML; wire them into Windows CI.
+- [ ] Confirm the latest Windows CI run for the converter and existing C++ build/CTest.
+- [ ] Download and review a real Sumy OSM extract; no city extract has been committed or converted yet.
+- [ ] Add OSM relation multipolygon assembly (outer/inner rings), including relation-based water and land-use areas.
+- [ ] Generate sector-ready geometry/glTF and connect it to the regular gameplay camera and collision/navigation systems.
+
+The converter is a first data-pipeline tool, not a finished city importer or rendered city. It currently processes OSM nodes and ways; it does not yet assemble relation multipolygons, generate 3D meshes, create building heights where absent, or integrate city sectors into the runtime. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
+
 Updated: 2026-12-29
 
 ## Completed milestone: Window and first 3D scene
