@@ -1021,8 +1021,9 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                      primitiveOffset < meshRange.primitiveCount; ++primitiveOffset) {
                     const PrimitiveRange& primitive =
                         scenePrimitiveRanges_[meshRange.firstPrimitive + primitiveOffset];
-                    float materialUniform[8] = {1.0F, 1.0F, 1.0F, 1.0F,
-                                                0.0F, 1.0F, 1.0F, 0.0F};
+                    float materialUniform[12] = {1.0F, 1.0F, 1.0F, 1.0F,
+                                                 0.0F, 1.0F, 1.0F, 0.0F,
+                                                 1.0F, 0.0F, 0.0F, 0.0F};
                     SDL_GPUTexture* selectedTexture = fallbackWhiteTexture_;
                     SDL_GPUTexture* selectedNormalTexture = fallbackWhiteTexture_;
                     if (primitive.materialIndex >= 0) {
@@ -1043,7 +1044,8 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                             static_cast<size_t>(material.normalImageIndex) < sceneTextures_.size()) {
                             selectedNormalTexture =
                                 sceneTextures_[static_cast<size_t>(material.normalImageIndex)];
-                            materialUniform[7] = material.normalTextureScale;
+                            materialUniform[7] = 1.0F;
+                            materialUniform[8] = material.normalTextureScale;
                         }
                     }
                     SDL_PushGPUFragmentUniformData(commandBuffer, 0, materialUniform,
@@ -1062,8 +1064,9 @@ bool GpuDeviceContext::renderFrame(const float red, const float green, const flo
                 }
             }
         } else {
-            const float defaultMaterial[8] = {1.0F, 1.0F, 1.0F, 1.0F,
-                                              0.0F, 1.0F, 1.0F, 0.0F};
+            const float defaultMaterial[12] = {1.0F, 1.0F, 1.0F, 1.0F,
+                                               0.0F, 1.0F, 1.0F, 0.0F,
+                                               1.0F, 0.0F, 0.0F, 0.0F};
             float transformUniform[48]{};
             for (int component = 0; component < 16; ++component) {
                 transformUniform[component] = projection[component];
