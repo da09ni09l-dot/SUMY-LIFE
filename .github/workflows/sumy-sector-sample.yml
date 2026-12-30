@@ -1,7 +1,38 @@
-name: Build first Sumy 3D sample sector
+name: Build Sumy 3D city sector
 
 on:
   workflow_dispatch:
+    inputs:
+      area_slug:
+        description: "Sector identifier, e.g. sumy_centre or khimmistechko"
+        required: true
+        default: "sumy_centre"
+        type: string
+      area_name:
+        description: "Human-readable area name"
+        required: true
+        default: "Sumy — central sector"
+        type: string
+      south:
+        description: "Southern latitude (WGS84)"
+        required: true
+        default: "50.9032"
+        type: string
+      west:
+        description: "Western longitude (WGS84)"
+        required: true
+        default: "34.7920"
+        type: string
+      north:
+        description: "Northern latitude (WGS84)"
+        required: true
+        default: "50.9122"
+        type: string
+      east:
+        description: "Eastern longitude (WGS84)"
+        required: true
+        default: "34.8042"
+        type: string
   push:
     paths:
       - "tools/osm_to_sumy.py"
@@ -15,7 +46,14 @@ permissions:
 jobs:
   build-sumy-sector:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      AREA_SLUG: ${{ inputs.area_slug || 'sumy_centre' }}
+      AREA_NAME: ${{ inputs.area_name || 'Sumy — central sector' }}
+      SOUTH: ${{ inputs.south || '50.9032' }}
+      WEST: ${{ inputs.west || '34.7920' }}
+      NORTH: ${{ inputs.north || '50.9122' }}
+      EAST: ${{ inputs.east || '34.8042' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -25,53 +63,86 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Download central Sumy OSM data
+      - name: Validate sector bounds and identifier
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/sumy-sector
-          curl --fail --location --retry 3 --retry-delay 5 --max-time 180 \
+          [[ "$AREA_SLUG" =~ ^[a-z0-9_]+$ ]] || { echo "AREA_SLUG must contain only lowercase letters, digits and underscores" >&2; exit 1; }
+          python - <<'PY'
+          import os
+          south, west, north, east = (float(os.environ[k]) for k in ("SOUTH", "WEST", "NORTH", "EAST"))
+          if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+              raise SystemExit("Invalid WGS84 sector bounds")
+          if north - south > 0.03 or east - west > 0.03:
+              raise SystemExit("Sector is too large for this first-pass build (maximum 0.03 degrees per side)")
+          PY
+
+      - name: Download OSM vector data for selected Sumy sector
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "build/$AREA_SLUG"
+          BBOX="$SOUTH,$WEST,$NORTH,$EAST"
+          cat > "build/$AREA_SLUG/sector.overpassql" <<EOF
+          [out:xml][timeout:180];
+          (
+            way($BBOX)["highway"];
+            way($BBOX)["building"];
+            way($BBOX)["landuse"];
+            way($BBOX)["leisure"];
+            way($BBOX)["natural"];
+            way($BBOX)["waterway"];
+            way($BBOX)["water"];
+            way($BBOX)["amenity"];
+            way($BBOX)["shop"];
+            relation($BBOX)["type"="multipolygon"];
+            node($BBOX)["amenity"];
+            node($BBOX)["shop"];
+            node($BBOX)["public_transport"];
+            node($BBOX)["highway"="bus_stop"];
+          );
+          out body;
+          >;
+          out skel qt;
+          EOF
+          curl --fail --location --retry 3 --retry-delay 5 --max-time 240 \
             --header "User-Agent: SUMY-LIFE world data build (https://github.com/da09ni09l-dot/SUMY-LIFE)" \
-            --data-urlencode "data@data/osm/queries/sumy_centre_sample.overpassql" \
+            --data-urlencode "data@build/$AREA_SLUG/sector.overpassql" \
             "https://overpass-api.de/api/interpreter" \
-            --output build/sumy-sector/sumy_centre_sample.osm
-          if ! grep -q "<osm" build/sumy-sector/sumy_centre_sample.osm; then
-            echo "Overpass response is not an OSM XML document" >&2
-            head -c 1000 build/sumy-sector/sumy_centre_sample.osm >&2
-            exit 1
-          fi
-          test -s build/sumy-sector/sumy_centre_sample.osm
+            --output "build/$AREA_SLUG/$AREA_SLUG.osm"
+          grep -q "<osm" "build/$AREA_SLUG/$AREA_SLUG.osm"
+          test -s "build/$AREA_SLUG/$AREA_SLUG.osm"
 
       - name: Convert OSM data and generate glTF sector
         shell: bash
         run: |
           set -euo pipefail
           python tools/osm_to_sumy.py \
-            build/sumy-sector/sumy_centre_sample.osm \
-            build/sumy-sector/sumy_centre_sample.json \
-            --clip-bounds 50.9032 34.7920 50.9122 34.8042
+            "build/$AREA_SLUG/$AREA_SLUG.osm" \
+            "build/$AREA_SLUG/$AREA_SLUG.json" \
+            --clip-bounds "$SOUTH" "$WEST" "$NORTH" "$EAST"
           python tools/sumy_json_to_gltf.py \
-            build/sumy-sector/sumy_centre_sample.json \
-            build/sumy-sector/sumy_centre_sample.gltf
-          python - <<'PY'
-          import hashlib, json
+            "build/$AREA_SLUG/$AREA_SLUG.json" \
+            "build/$AREA_SLUG/$AREA_SLUG.gltf"
+          AREA_NAME="$AREA_NAME" AREA_SLUG="$AREA_SLUG" python - <<'PY'
+          import hashlib, json, os
           from pathlib import Path
-          root = Path("build/sumy-sector")
-          world = json.loads((root / "sumy_centre_sample.json").read_text(encoding="utf-8"))
-          gltf = json.loads((root / "sumy_centre_sample.gltf").read_text(encoding="utf-8"))
-          source = root / "sumy_centre_sample.osm"
+          root = Path("build") / os.environ["AREA_SLUG"]
+          world = json.loads((root / (os.environ["AREA_SLUG"] + ".json")).read_text(encoding="utf-8"))
+          gltf = json.loads((root / (os.environ["AREA_SLUG"] + ".gltf")).read_text(encoding="utf-8"))
+          source = root / (os.environ["AREA_SLUG"] + ".osm")
           mesh_stats = []
-          total_vertices = 0
-          total_triangles = 0
+          total_vertices = total_triangles = 0
           for mesh in gltf.get("meshes", []):
               primitive = mesh["primitives"][0]
-              vertex_count = gltf["accessors"][primitive["attributes"]["POSITION"]]["count"]
-              triangle_count = gltf["accessors"][primitive["indices"]]["count"] // 3
-              mesh_stats.append({"mesh": mesh["name"], "vertices": vertex_count, "triangles": triangle_count})
-              total_vertices += vertex_count
-              total_triangles += triangle_count
+              vertices = gltf["accessors"][primitive["attributes"]["POSITION"]]["count"]
+              triangles = gltf["accessors"][primitive["indices"]]["count"] // 3
+              mesh_stats.append({"mesh": mesh["name"], "vertices": vertices, "triangles": triangles})
+              total_vertices += vertices
+              total_triangles += triangles
           manifest = {
-              "world": "Sumy, Ukraine — central sample sector",
+              "world": os.environ["AREA_NAME"],
+              "sector_id": os.environ["AREA_SLUG"],
               "source": "OpenStreetMap contributors",
               "license": "ODbL-1.0",
               "attribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
@@ -85,36 +156,34 @@ jobs:
               "gltf_triangles": total_triangles,
               "mesh_stats": mesh_stats,
               "limitations": [
-                  "Initial blockout only; not final art.",
-                  "Building heights use OSM height/levels or a 9 m placeholder.",
-                  "Polygon holes are skipped by the mesh builder.",
-                  "No sidewalks, curbs, facade details, terrain elevation or collision yet.",
-                  "Generated glTF has not yet been runtime-validated on a physical GPU."
+                  "Initial procedural blockout; not final art.",
+                  "Building heights use OSM height/levels or a fallback where missing.",
+                  "Polygon holes are not yet fully triangulated.",
+                  "Generated sector is not yet integrated into ordinary gameplay rendering or collision.",
+                  "Runtime day/night occupancy lighting is not yet implemented."
               ]
           }
-          (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\nLicense: ODbL-1.0\n", encoding="utf-8")
+          (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\\nLicense: ODbL-1.0\\n", encoding="utf-8")
           (root / "README.txt").write_text(
-              "SUMY LIFE — first central Sumy 3D blockout\\n"
-              "Files: sumy_centre_sample.osm (raw source), sumy_centre_sample.json (projected features), "
-              "sumy_centre_sample.gltf (3D blockout), manifest.json (counts and limitations).\\n"
-              "The glTF contains embedded geometry and can be opened in a glTF 2.0 viewer. "
-              "This is a blockout, not the final in-game renderer.\\n"
+              "SUMY LIFE — " + manifest["world"] + "\\n"
+              "Files: raw OSM XML, projected sector JSON, generated glTF, manifest and attribution.\\n"
+              "This is a procedural blockout, not the final in-game presentation.\\n"
               + manifest["attribution"] + "\\nLicense: ODbL-1.0\\n",
               encoding="utf-8")
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
 
-      - name: Upload first Sumy 3D sector
+      - name: Upload generated Sumy sector
         uses: actions/upload-artifact@v4
         with:
-          name: sumy-centre-first-3d-sector
+          name: sumy-${{ inputs.area_slug || 'sumy_centre' }}-3d-sector
           path: |
-            build/sumy-sector/sumy_centre_sample.osm
-            build/sumy-sector/sumy_centre_sample.json
-            build/sumy-sector/sumy_centre_sample.gltf
-            build/sumy-sector/manifest.json
-            build/sumy-sector/ATTRIBUTION.txt
-            build/sumy-sector/README.txt
+            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.osm
+            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.json
+            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.gltf
+            build/${{ inputs.area_slug || 'sumy_centre' }}/manifest.json
+            build/${{ inputs.area_slug || 'sumy_centre' }}/ATTRIBUTION.txt
+            build/${{ inputs.area_slug || 'sumy_centre' }}/README.txt
           if-no-files-found: error
           retention-days: 14
