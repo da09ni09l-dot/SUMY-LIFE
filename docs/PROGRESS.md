@@ -1,3 +1,15 @@
+## Multi-district Sumy sector presets — 2026-12-30
+
+The sector-build workflow now offers prepared extraction windows for:
+- Central Sumy (existing baseline sector).
+- Khimmistechko.
+- 12th microdistrict.
+- Romenskyi masyv.
+
+Each preset uses the same local metric origin and OSM-to-glTF pipeline, so adjacent sector outputs remain in a common coordinate space and can be assembled later. Custom bounds can still override a preset. These rectangles are initial data-acquisition windows, not authoritative neighborhood boundaries; their coverage and overlaps must be checked against the actual OSM features after each build.
+
+The workflow also validates the maximum extraction window and uploads the generated sector bundle. No new non-central district artifact is claimed yet; a manual workflow dispatch is still required to generate each preset.
+
 ## Building roof silhouette details — 2026-12-30
 
 Generated building meshes now include a low perimeter parapet and narrow coping strip around flat roofs. The detail uses a dedicated roof material and is emitted alongside the building geometry, so apartment blocks have a more readable roofline in the sector model. The generator reports the number of buildings receiving this detail; regression tests verify the roof mesh.
