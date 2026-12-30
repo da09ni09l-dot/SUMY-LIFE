@@ -18,12 +18,14 @@ MATERIALS = {
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
     "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
     "window": {"name": "Blue-grey exterior glazing", "pbrMetallicRoughness": {"baseColorFactor": [0.20, 0.34, 0.40, 1.0], "metallicFactor": 0.18, "roughnessFactor": 0.28}},
+    "window_lit": {"name": "Warm illuminated apartment windows (night variant)", "emissiveFactor": [1.0, 0.48, 0.16], "pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.66, 0.30, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.55}},
     "sidewalk": {"name": "Concrete sidewalk", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.47, 0.43, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}},
     "curb": {"name": "Concrete curb", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.60, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
     "door": {"name": "Exterior entrance door", "pbrMetallicRoughness": {"baseColorFactor": [0.22, 0.16, 0.11, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.72}},
     "doorframe": {"name": "Entrance door frame", "pbrMetallicRoughness": {"baseColorFactor": [0.60, 0.56, 0.47, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.82}},
     "entrance_steps": {"name": "Concrete entrance steps", "pbrMetallicRoughness": {"baseColorFactor": [0.43, 0.42, 0.39, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.94}},
     "entrance_canopy": {"name": "Entrance canopy metal and concrete", "pbrMetallicRoughness": {"baseColorFactor": [0.28, 0.30, 0.31, 1.0], "metallicFactor": 0.12, "roughnessFactor": 0.7}},
+    "entrance_light": {"name": "Warm entrance lamp (night variant)", "emissiveFactor": [1.0, 0.55, 0.22], "pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.78, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.4}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -287,7 +289,7 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
     return True
 
 
-def _add_entrance_details(steps: MeshBuilder, canopy: MeshBuilder,
+def _add_entrance_details(steps: MeshBuilder, canopy: MeshBuilder, lamp: MeshBuilder,
                           points: list[tuple[float, float]]) -> bool:
     """Add a raised stoop and canopy aligned to the generated entrance wall."""
     if len(points) < 3:
@@ -326,12 +328,22 @@ def _add_entrance_details(steps: MeshBuilder, canopy: MeshBuilder,
     rect(steps, 0.34, 0.63, 0.19, 0.06)
     rect(steps, 0.63, 0.92, 0.25, 0.06)
     rect(canopy, 0.0, 0.92, 2.38, 0.10)
+    # Small glowing wall fixture above the doorway; emissive material is used at night.
+    lamp_x = center_x + nx * 0.055
+    lamp_z = center_z + nz * 0.055
+    lp0 = (lamp_x - tx * 0.13, 2.02, lamp_z - tz * 0.13)
+    lp1 = (lamp_x + tx * 0.13, 2.02, lamp_z + tz * 0.13)
+    lp2 = (lp1[0], 2.20, lp1[2])
+    lp3 = (lp0[0], 2.20, lp0[2])
+    lamp.triangle(lp0, lp1, lp2, (nx, 0.0, nz))
+    lamp.triangle(lp0, lp2, lp3, (nx, 0.0, nz))
     return True
 
 
-def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> int:
+def _add_facade_windows(builder: MeshBuilder, lit_builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> tuple[int, int]:
     """Add restrained low-poly window panels to each exterior wall."""
     added = 0
+    lit_added = 0
     floor_levels = [y for y in (2.35 + 2.8 * floor for floor in range(max(0, int((height - 1.0) / 2.8))))
                     if y + 1.15 < height - 0.25]
     for i, a in enumerate(points):
@@ -355,10 +367,16 @@ def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]],
                 p2 = (p1[0], y + 1.15, p1[2])
                 p3 = (p0[0], y + 1.15, p0[2])
                 normal = (nx, 0.0, nz)
-                builder.triangle(p0, p1, p2, normal)
-                builder.triangle(p0, p2, p3, normal)
-                added += 1
-    return added
+                # Stable pseudo-random occupancy: roughly one window in five is lit at night.
+                seed = (round(center_x * 10) * 73856093) ^ (round(center_z * 10) * 19349663) ^ (i * 83492791) ^ (slot * 2654435761) ^ (int(y * 10) * 97531)
+                target = lit_builder if seed % 5 == 0 else builder
+                target.triangle(p0, p1, p2, normal)
+                target.triangle(p0, p2, p3, normal)
+                if target is lit_builder:
+                    lit_added += 1
+                else:
+                    added += 1
+    return added, lit_added
 
 
 def _add_road_edges(sidewalk: MeshBuilder, curb: MeshBuilder,
@@ -439,6 +457,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     entrance_count = 0
     entrance_detail_count = 0
     window_count = 0
+    lit_window_count = 0
     for building in world.get("buildings", []):
         geometry = building.get("geometry", {})
         polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
@@ -454,10 +473,12 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
                     math.dist(clipped_rings[0][i], clipped_rings[0][(i + 1) % len(clipped_rings[0])])
                     for i in range(len(clipped_rings[0]))) >= 2.4:
                     entrance_count += 1
-                    if _add_entrance_details(builders["entrance_steps"], builders["entrance_canopy"], clipped_rings[0]):
+                    if _add_entrance_details(builders["entrance_steps"], builders["entrance_canopy"], builders["entrance_light"], clipped_rings[0]):
                         entrance_detail_count += 1
                 if clipped_rings and len(clipped_rings[0]) >= 3:
-                    window_count += _add_facade_windows(builders["window"], clipped_rings[0], height)
+                    regular_windows, lit_windows = _add_facade_windows(builders["window"], builders["window_lit"], clipped_rings[0], height)
+                    window_count += regular_windows
+                    lit_window_count += lit_windows
             else:
                 skipped_polygons += 1
 
@@ -551,6 +572,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "entrance_doors": entrance_count,
         "entrance_details": entrance_detail_count,
         "facade_window_panels": window_count,
+        "night_illuminated_window_panels": lit_window_count,
         "road_segments": road_segments,
         "sidewalk_segments": sidewalk_segments,
         "curb_segments": curb_segments,
