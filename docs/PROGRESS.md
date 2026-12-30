@@ -1,3 +1,7 @@
+## 9th microdistrict added to sector pipeline — 2026-12-30
+
+Added a separate `9_mikroraion` preset to the manual Sumy sector workflow. Its initial extraction window is centered on the 9th microdistrict around Mykhaila Lushpy Avenue, Ivana Sirka Street and Zbroinykh Syl Ukrainy Street, with a deliberate overlap toward the adjacent 12th microdistrict to support later stitching. This is a data-acquisition rectangle, not an official administrative boundary. The actual OSM feature coverage and shared-edge continuity still need verification after running the sector build.
+
 ## Multi-district Sumy sector presets — 2026-12-30
 
 The sector-build workflow now offers prepared extraction windows for:
