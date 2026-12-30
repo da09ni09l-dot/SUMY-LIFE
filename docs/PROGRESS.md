@@ -106,3 +106,12 @@ The first code slice after approval of the balanced graphics direction updates t
 Commit: 82bbee5a6d70e38f53b1145604f7f2799ba0e29e.
 
 Verification status: shader source has been committed, but no workflow run has yet been returned for this commit. Do not mark this slice verified until DXC compilation, Windows build and CTest are confirmed. Physical GPU visual validation remains outstanding. This does not yet change the normal application launch from the software renderer or create the first Sumy location.
+
+
+## glTF normal-map support — 2026-12-30
+
+The GPU glTF scene path now reads each material's `normalTexture` image reference and scale, retains the image as linear (non-sRGB) data, and validates that one image is not assigned simultaneously to base-color and normal-map roles. The GPU upload path selects linear RGBA8 for normal maps and sRGB RGBA8 for base-color images, then binds both texture slots for each primitive. The mesh vertex shader passes world position; the fragment shader derives a tangent frame from screen-space position/UV derivatives and applies the tangent-space normal map before lighting. The normal texture scale is passed per material. A regression fixture covers normal-map image selection, scale, linear-data tagging, and rejection of conflicting color-space reuse.
+
+Implementation commits: `727e718`, `f0d06bd`, `432d2a2`, `b7782d0`, `96e921d`, `a96257f`, `767ce08`, `7dc1f75`, `11aa316`.
+
+Verification status: code and regression tests are committed, but Windows CI / DXC shader compilation have not yet been confirmed for this change set. Physical GPU visual validation is still pending. This remains part of the opt-in GPU glTF diagnostic path; the normal application launch still uses the software renderer. Current limitation: a single glTF image referenced as both base-color and normal-map data is rejected because those texture roles require different GPU color-space formats; texture transforms and alternate UV sets are not yet handled.
