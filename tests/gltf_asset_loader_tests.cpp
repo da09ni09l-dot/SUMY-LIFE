@@ -147,6 +147,24 @@ int main() {
         return 8;
     }
 
+    // One glTF image cannot be sampled as both sRGB base color and linear normal data.
+    std::string conflictingTextureFixture = fixture;
+    const std::string normalTextureIndex = R"("normalTexture": {"index": 1, "scale": 0.75})";
+    const auto normalTexturePosition = conflictingTextureFixture.find(normalTextureIndex);
+    if (normalTexturePosition == std::string::npos) return 20;
+    conflictingTextureFixture.replace(normalTexturePosition, normalTextureIndex.size(),
+                                      R"("normalTexture": {"index": 0, "scale": 0.75})");
+    const auto conflictingPath = directory / "sumy_gltf_loader_conflicting_texture_test.gltf";
+    if (!writeFixture(conflictingPath, conflictingTextureFixture)) return 21;
+    sumy::GltfSceneData conflictingScene;
+    error.clear();
+    const bool conflictingAccepted = loader.loadScene(conflictingPath, conflictingScene, error);
+    std::filesystem::remove(conflictingPath);
+    if (conflictingAccepted || !conflictingScene.images.empty() || error.empty()) {
+        std::cerr << "Image shared between base-color and normal-map slots was not rejected cleanly\n";
+        return 22;
+    }
+
     // External URI image files are resolved relative to the glTF document.
     const auto externalImagePath = directory / "sumy_gltf_test_texture.png";
     {
