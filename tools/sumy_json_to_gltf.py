@@ -50,6 +50,85 @@ def _clean_ring(ring: list[list[float]]) -> list[tuple[float, float]]:
     return compact
 
 
+def _clip_segment(a: tuple[float, float], b: tuple[float, float],
+                  bounds: list[float]) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    xmin, ymin, xmax, ymax = bounds
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    p = (-dx, dx, -dy, dy)
+    q = (a[0] - xmin, xmax - a[0], a[1] - ymin, ymax - a[1])
+    u0, u1 = 0.0, 1.0
+    for pi, qi in zip(p, q):
+        if abs(pi) < 1e-12:
+            if qi < 0:
+                return None
+            continue
+        ratio = qi / pi
+        if pi < 0:
+            u0 = max(u0, ratio)
+        else:
+            u1 = min(u1, ratio)
+        if u0 > u1:
+            return None
+    return ((a[0] + u0 * dx, a[1] + u0 * dy),
+            (a[0] + u1 * dx, a[1] + u1 * dy))
+
+
+def _clip_polyline(coords: list[list[float]], bounds: list[float] | None) -> list[list[list[float]]]:
+    if not bounds:
+        return [coords] if len(coords) >= 2 else []
+    output: list[list[list[float]]] = []
+    current: list[list[float]] = []
+    for i in range(len(coords) - 1):
+        clipped = _clip_segment((float(coords[i][0]), float(coords[i][1])),
+                                 (float(coords[i + 1][0]), float(coords[i + 1][1])), bounds)
+        if clipped is None:
+            if len(current) >= 2:
+                output.append(current)
+            current = []
+            continue
+        start, end = clipped
+        start_point, end_point = [start[0], start[1]], [end[0], end[1]]
+        if current and math.dist(current[-1], start_point) < 1e-5:
+            current.append(end_point)
+        else:
+            if len(current) >= 2:
+                output.append(current)
+            current = [start_point, end_point]
+    if len(current) >= 2:
+        output.append(current)
+    return output
+
+
+def _clip_ring(points: list[tuple[float, float]], bounds: list[float] | None) -> list[tuple[float, float]]:
+    if not bounds or not points:
+        return points
+    xmin, ymin, xmax, ymax = bounds
+    edges = (
+        (lambda p: p[0] >= xmin, lambda a, b: (xmin, a[1] + (b[1] - a[1]) * (xmin - a[0]) / (b[0] - a[0]))),
+        (lambda p: p[0] <= xmax, lambda a, b: (xmax, a[1] + (b[1] - a[1]) * (xmax - a[0]) / (b[0] - a[0]))),
+        (lambda p: p[1] >= ymin, lambda a, b: (a[0] + (b[0] - a[0]) * (ymin - a[1]) / (b[1] - a[1]), ymin)),
+        (lambda p: p[1] <= ymax, lambda a, b: (a[0] + (b[0] - a[0]) * (ymax - a[1]) / (b[1] - a[1]), ymax)),
+    )
+    output = points
+    for inside, intersection in edges:
+        if not output:
+            break
+        input_points = output
+        output = []
+        previous = input_points[-1]
+        previous_inside = inside(previous)
+        for current in input_points:
+            current_inside = inside(current)
+            if current_inside:
+                if not previous_inside:
+                    output.append(intersection(previous, current))
+                output.append(current)
+            elif previous_inside:
+                output.append(intersection(previous, current))
+            previous, previous_inside = current, current_inside
+    return output
+
+
 def _area(points: list[tuple[float, float]]) -> float:
     return sum(points[i][0] * points[(i + 1) % len(points)][1]
                - points[(i + 1) % len(points)][0] * points[i][1]
@@ -112,14 +191,16 @@ def _height(tags: dict[str, str]) -> float:
     return 9.0
 
 
-def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: float) -> bool:
+def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: float, bounds: list[float] | None = None) -> bool:
     if not rings:
         return False
     # First pass intentionally supports simple outer rings only. Preserve holes in OSM JSON;
     # omit a polygon with holes rather than silently filling courtyards/lakes.
     if len(rings) != 1:
         return False
-    points = _clean_ring(rings[0])
+    points = _clip_ring(_clean_ring(rings[0]), bounds)
+    if len(points) < 3:
+        return False
     triangles = triangulate(points)
     if not triangles:
         return False
@@ -131,7 +212,7 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
     return True
 
 
-def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float) -> bool:
+def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], height: float, bounds: list[float] | None = None) -> bool:
     if not rings or len(rings) != 1:
         return False
     points = _clean_ring(rings[0])
@@ -185,6 +266,7 @@ def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> 
 
 def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     builders = {key: MeshBuilder() for key in MATERIALS}
+    clip_bounds = world.get("clip_bounds_m")
     skipped_polygons = 0
     road_segments = 0
     for road in world.get("roads", []):
@@ -195,7 +277,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             width = min(30.0, max(1.0, float(tags.get("width", width))))
         except (TypeError, ValueError):
             pass
-        road_segments += _add_road(builders["road"], road["geometry"]["coordinates"], width)
+        for line in _clip_polyline(road["geometry"]["coordinates"], clip_bounds):
+            road_segments += _add_road(builders["road"], line, width)
 
     building_count = 0
     for building in world.get("buildings", []):
@@ -205,7 +288,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             skipped_polygons += 1
             continue
         for rings in polygons:
-            if _extrude_building(builders["building"], rings, _height(building.get("tags", {}))):
+            if _extrude_building(builders["building"], rings, _height(building.get("tags", {})), clip_bounds):
                 building_count += 1
             else:
                 skipped_polygons += 1
@@ -215,7 +298,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         geometry = feature.get("geometry", {})
         polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
         for rings in polygons:
-            if _polygon_geometry(builders["green"], rings, -0.02):
+            if _polygon_geometry(builders["green"], rings, -0.02, clip_bounds):
                 green_count += 1
             else:
                 skipped_polygons += 1
@@ -228,11 +311,12 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             tags = feature.get("tags", {})
             waterway = tags.get("waterway", "stream")
             width = {"river": 18.0, "canal": 6.0, "stream": 2.5, "drain": 1.5, "ditch": 1.5}.get(waterway, 2.5)
-            waterway_segments += _add_road(builders["water"], geometry.get("coordinates", []), width)
+            for line in _clip_polyline(geometry.get("coordinates", []), clip_bounds):
+                waterway_segments += _add_road(builders["water"], line, width)
             continue
         polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
         for rings in polygons:
-            if _polygon_geometry(builders["water"], rings, -0.01):
+            if _polygon_geometry(builders["water"], rings, -0.01, clip_bounds):
                 water_count += 1
             else:
                 skipped_polygons += 1
