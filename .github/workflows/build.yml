@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: '3.x'
       - name: Test OSM world-data converter
-        run: python -m unittest tests.test_osm_to_sumy -v
+        run: python -m unittest discover -s tests -p "test_osm_to_sumy.py" -v
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
