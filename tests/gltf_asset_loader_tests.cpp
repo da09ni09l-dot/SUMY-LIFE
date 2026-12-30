@@ -32,15 +32,19 @@ const std::string fixture = R"GLTF({
     "indices": 3,
     "material": 0
   }]}],
-  "images": [{"uri": "data:image/png;base64,AQIDBA=="}],
-  "textures": [{"source": 0}],
+  "images": [
+    {"uri": "data:image/png;base64,AQIDBA=="},
+    {"uri": "data:image/png;base64,AQIDBA=="}
+  ],
+  "textures": [{"source": 0}, {"source": 1}],
   "materials": [{
     "pbrMetallicRoughness": {
       "baseColorFactor": [0.8, 0.4, 0.2, 1.0],
       "metallicFactor": 0.25,
       "roughnessFactor": 0.6,
       "baseColorTexture": {"index": 0}
-    }
+    },
+    "normalTexture": {"index": 1, "scale": 0.75}
   }]
 })GLTF";
 
@@ -119,10 +123,13 @@ int main() {
     std::filesystem::remove(instancedPath);
     if (scene.meshes.size() != 1 || scene.instances.size() != 2 ||
         scene.materials.size() != 1 ||
-        scene.images.size() != 1 ||
+        scene.images.size() != 2 ||
         scene.images[0].mimeType != "image/png" ||
         scene.images[0].encodedBytes != std::vector<std::uint8_t>({1, 2, 3, 4}) ||
         scene.materials[0].baseColorImageIndex != 0 ||
+        scene.materials[0].normalImageIndex != 1 ||
+        std::abs(scene.materials[0].normalTextureScale - 0.75F) > 0.001F ||
+        scene.images[0].linearData || !scene.images[1].linearData ||
         std::abs(scene.materials[0].baseColorFactor[0] - 0.8F) > 0.001F ||
         std::abs(scene.materials[0].baseColorFactor[1] - 0.4F) > 0.001F ||
         std::abs(scene.materials[0].metallicFactor - 0.25F) > 0.001F ||
@@ -158,7 +165,7 @@ int main() {
     const bool externalLoaded = loader.loadScene(externalPath, externalScene, error);
     std::filesystem::remove(externalPath);
     std::filesystem::remove(externalImagePath);
-    if (!externalLoaded || externalScene.images.size() != 1 ||
+    if (!externalLoaded || externalScene.images.size() != 2 ||
         externalScene.images[0].mimeType != "image/png" ||
         externalScene.images[0].encodedBytes != std::vector<std::uint8_t>({5, 6, 7, 8})) {
         std::cerr << "External glTF image extraction failed: " << error << '\n';
@@ -183,7 +190,7 @@ int main() {
     error.clear();
     const bool bufferViewLoaded = loader.loadScene(bufferViewPath, bufferViewScene, error);
     std::filesystem::remove(bufferViewPath);
-    if (!bufferViewLoaded || bufferViewScene.images.size() != 1 ||
+    if (!bufferViewLoaded || bufferViewScene.images.size() != 2 ||
         bufferViewScene.images[0].mimeType != "image/png" ||
         bufferViewScene.images[0].encodedBytes.size() != 4) {
         std::cerr << "BufferView glTF image extraction failed: " << error << '\n';
