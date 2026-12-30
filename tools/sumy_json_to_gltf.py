@@ -26,6 +26,7 @@ MATERIALS = {
     "entrance_steps": {"name": "Concrete entrance steps", "pbrMetallicRoughness": {"baseColorFactor": [0.43, 0.42, 0.39, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.94}},
     "entrance_canopy": {"name": "Entrance canopy metal and concrete", "pbrMetallicRoughness": {"baseColorFactor": [0.28, 0.30, 0.31, 1.0], "metallicFactor": 0.12, "roughnessFactor": 0.7}},
     "entrance_light": {"name": "Warm entrance lamp (night variant)", "emissiveFactor": [1.0, 0.55, 0.22], "pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.78, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.4}},
+    "bus_stop": {"name": "Blue public transport stop sign", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.68, 1.0], "metallicFactor": 0.05, "roughnessFactor": 0.62}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -413,6 +414,35 @@ def _add_road_edges(sidewalk: MeshBuilder, curb: MeshBuilder,
     return sidewalk_segments, curb_segments
 
 
+def _add_bus_stop(builder: MeshBuilder, point: list[float]) -> None:
+    """Create a compact, upright blue bus-stop sign at an OSM stop node."""
+    x, z = float(point[0]), float(point[1])
+    half = 0.045
+    bottom, top = 0.0, 2.35
+    corners = [
+        (x - half, bottom, z - half), (x + half, bottom, z - half),
+        (x + half, top, z - half), (x - half, top, z - half),
+        (x - half, bottom, z + half), (x + half, bottom, z + half),
+        (x + half, top, z + half), (x - half, top, z + half),
+    ]
+    faces = ((0, 1, 2, 3, (0.0, 0.0, -1.0)), (5, 4, 7, 6, (0.0, 0.0, 1.0)),
+             (4, 0, 3, 7, (-1.0, 0.0, 0.0)), (1, 5, 6, 2, (1.0, 0.0, 0.0)))
+    for a, b, c, d, normal in faces:
+        builder.triangle(corners[a], corners[b], corners[c], normal)
+        builder.triangle(corners[a], corners[c], corners[d], normal)
+    # Rectangular route plate above the pole, visible from both sides.
+    p0 = (x - 0.34, 2.05, z - 0.055)
+    p1 = (x + 0.34, 2.05, z - 0.055)
+    p2 = (x + 0.34, 2.62, z - 0.055)
+    p3 = (x - 0.34, 2.62, z - 0.055)
+    builder.triangle(p0, p1, p2, (0.0, 0.0, -1.0))
+    builder.triangle(p0, p2, p3, (0.0, 0.0, -1.0))
+    q0, q1, q2, q3 = ((p0[0], p0[1], z + 0.055), (p1[0], p1[1], z + 0.055),
+                      (p2[0], p2[1], z + 0.055), (p3[0], p3[1], z + 0.055))
+    builder.triangle(q2, q1, q0, (0.0, 0.0, 1.0))
+    builder.triangle(q3, q2, q0, (0.0, 0.0, 1.0))
+
+
 def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> int:
     added = 0
     half = width * 0.5
@@ -491,6 +521,22 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
                 green_count += 1
             else:
                 skipped_polygons += 1
+
+    bus_stop_count = 0
+    for feature in world.get("points_of_interest", []):
+        tags = feature.get("tags", {})
+        geometry = feature.get("geometry", {})
+        is_bus_stop = tags.get("highway") == "bus_stop" or tags.get("public_transport") in {"platform", "stop_position"}
+        if not is_bus_stop or geometry.get("type") != "Point":
+            continue
+        point = geometry.get("coordinates", [])
+        if len(point) < 2:
+            continue
+        x, z = float(point[0]), float(point[1])
+        if clip_bounds and not (clip_bounds[0] <= x <= clip_bounds[2] and clip_bounds[1] <= z <= clip_bounds[3]):
+            continue
+        _add_bus_stop(builders["bus_stop"], point)
+        bus_stop_count += 1
 
     water_count = 0
     waterway_segments = 0
@@ -579,6 +625,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "green_polygons": green_count,
         "water_polygons": water_count,
         "waterway_segments": waterway_segments,
+        "bus_stop_signs": bus_stop_count,
         "skipped_polygons": skipped_polygons,
         "mesh_count": len(meshes),
         "vertices": sum(len(builder.vertices) for builder in builders.values()),
