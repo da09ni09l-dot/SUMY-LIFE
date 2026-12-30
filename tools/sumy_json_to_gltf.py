@@ -501,6 +501,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     output_path.write_text(json.dumps(gltf, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return {
         "buildings_extruded": building_count,
+        "entrance_doors": entrance_count,
         "facade_window_panels": window_count,
         "road_segments": road_segments,
         "sidewalk_segments": sidewalk_segments,
