@@ -3,6 +3,16 @@ name: Build Sumy 3D city sector
 on:
   workflow_dispatch:
     inputs:
+      preset:
+        description: "Prepared Sumy district/sector"
+        required: true
+        default: "sumy_centre"
+        type: choice
+        options:
+          - sumy_centre
+          - khimmistechko
+          - 12_mikroraion
+          - romenskyi_masyv
       area_slug:
         description: "Sector identifier, e.g. sumy_centre or khimmistechko"
         required: true
@@ -54,6 +64,7 @@ jobs:
       WEST: ${{ inputs.west || '34.7920' }}
       NORTH: ${{ inputs.north || '50.9122' }}
       EAST: ${{ inputs.east || '34.8042' }}
+      PRESET: ${{ inputs.preset || 'sumy_centre' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -63,10 +74,30 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Validate sector bounds and identifier
+      - name: Resolve district preset and validate bounds
         shell: bash
         run: |
           set -euo pipefail
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          presets = {
+              "sumy_centre": ("Sumy — central sector", 50.9032, 34.7920, 50.9122, 34.8042),
+              "khimmistechko": ("Суми — Хіммістечко", 50.8846, 34.8182, 50.8937, 34.8430),
+              "12_mikroraion": ("Суми — 12-й мікрорайон", 50.9020, 34.8280, 50.9150, 34.8500),
+              "romenskyi_masyv": ("Суми — Роменський масив", 50.8840, 34.7440, 50.9020, 34.7700),
+          }
+          preset = os.environ["PRESET"]
+          if preset not in presets:
+              raise SystemExit(f"Unknown district preset: {preset}")
+          name, south, west, north, east = presets[preset]
+          # Presets are starting extraction windows, not claims of official district borders.
+          env = Path(os.environ["GITHUB_ENV"])
+          with env.open("a", encoding="utf-8") as stream:
+              stream.write(f"AREA_SLUG={preset}\\n")
+              stream.write(f"AREA_NAME={name}\\n")
+              stream.write(f"SOUTH={south}\\nWEST={west}\\nNORTH={north}\\nEAST={east}\\n")
+          PY
           [[ "$AREA_SLUG" =~ ^[a-z0-9_]+$ ]] || { echo "AREA_SLUG must contain only lowercase letters, digits and underscores" >&2; exit 1; }
           python - <<'PY'
           import os
