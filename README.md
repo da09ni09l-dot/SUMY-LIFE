@@ -23,9 +23,10 @@ The first offline OpenStreetMap-to-SUMY-LIFE converter is available in `tools/os
 
 ```powershell
 python tools/osm_to_sumy.py data/osm/source/sumy_city.osm data/osm/generated/sumy_city.json
+python tools/sumy_json_to_gltf.py data/osm/generated/sumy_city.json data/osm/generated/sumy_city.gltf
 ```
 
-This currently creates an intermediate local-metric JSON dataset; it does not yet generate 3D meshes or load the city into the game. See [`docs/SUMY_CITY_DATA_PIPELINE.md`](docs/SUMY_CITY_DATA_PIPELINE.md).
+The second tool creates an early glTF 2.0 blockout with road ribbons, extruded building shells, park/water surfaces and waterway ribbons. It is not final art and has not yet been run on a real Sumy extract. The existing `--gpu-scene-test` diagnostic can load a generated glTF, but regular open-world camera/sector integration and physical GPU runtime verification remain pending. See [`data/osm/README.md`](data/osm/README.md) and [`docs/SUMY_CITY_DATA_PIPELINE.md`](docs/SUMY_CITY_DATA_PIPELINE.md).
 
 ## Repository layout
 
