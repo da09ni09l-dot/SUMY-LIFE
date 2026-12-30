@@ -19,6 +19,11 @@ class SumySectorBuilderTests(unittest.TestCase):
                 "geometry": {"type": "LineString", "coordinates": [[0, 0], [20, 0], [20, 20]]}
             }],
             "buildings": [{
+                "tags": {"building": "house", "height": "6"},
+                "geometry": {"type": "MultiPolygon", "coordinates": [
+                    [[[14, 2], [18, 2], [18, 7], [14, 7], [14, 2]]]
+                ]}
+            }, {
                 "tags": {"building": "apartments", "building:levels": "4"},
                 "geometry": {"type": "Polygon", "coordinates": [[[2, 2], [12, 2], [12, 10], [2, 10], [2, 2]]]}
             }],
@@ -35,7 +40,7 @@ class SumySectorBuilderTests(unittest.TestCase):
             output = Path(temp) / "sector.gltf"
             counts = build_gltf(world, output)
             gltf = json.loads(output.read_text(encoding="utf-8"))
-        self.assertEqual(counts["buildings_extruded"], 1)
+        self.assertEqual(counts["buildings_extruded"], 2)
         self.assertEqual(counts["road_segments"], 2)
         self.assertEqual(counts["waterway_segments"], 1)
         self.assertEqual(counts["green_polygons"], 1)
