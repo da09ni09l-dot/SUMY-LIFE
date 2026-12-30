@@ -214,13 +214,7 @@ jobs:
       - name: Upload generated Sumy sector
         uses: actions/upload-artifact@v4
         with:
-          name: sumy-${{ env.AREA_SLUG }}-3d-sector
-          path: |
-            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.osm
-            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.json
-            build/${{ inputs.area_slug || 'sumy_centre' }}/${{ inputs.area_slug || 'sumy_centre' }}.gltf
-            build/${{ inputs.area_slug || 'sumy_centre' }}/manifest.json
-            build/${{ inputs.area_slug || 'sumy_centre' }}/ATTRIBUTION.txt
-            build/${{ inputs.area_slug || 'sumy_centre' }}/README.txt
+          name: sumy-${{ inputs.preset || 'sumy_centre' }}-3d-sector
+          path: build/**
           if-no-files-found: error
           retention-days: 14
