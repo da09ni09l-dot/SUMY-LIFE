@@ -181,3 +181,12 @@ The OSM-to-glTF sector generator now separates a deterministic subset of facade 
 Implementation commits: `fe6cc38` (generator), `0c31f5b` (regression tests). The test asserts that both night-window and entrance-lamp meshes are generated.
 
 Scope and limitations: this is currently a static night-appearance variant in the exported glTF, not yet a runtime day/night switch or occupancy simulation. It does not yet track whether the player or an NPC is inside a particular apartment, persist individual room-light states, or activate/deactivate nearby interior lights. The normal game renderer still needs emissive-material support and time-of-day integration before this becomes visible as dynamic lighting in gameplay. Windows CI for this change is pending.
+
+
+## Residential balcony geometry — 2026-12-30
+
+The OSM-to-glTF generator now adds a restrained set of projecting concrete balcony slabs and simple metal guardrails to buildings tagged `apartments`, `residential`, or `dormitory`. Balconies are placed only on sufficiently long facade edges and on floors that fit within the building height; detached houses and commercial/industrial building types are excluded. A dedicated PBR material keeps balcony geometry separate from the main facade mesh.
+
+Implementation: `731e15e` (generator), `7cc14e4` (regression test). The test checks that apartment geometry produces balcony primitives and updates the expected mesh count.
+
+Scope and limitations: this is procedural exterior geometry, not a claim that every real building has been individually surveyed. Balcony positions are inferred from footprint edges, not exact facade plans. Window/door openings, balcony access, collision, and runtime lighting/occupancy still require later integration. Windows CI must pass before this slice is marked verified.
