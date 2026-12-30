@@ -198,3 +198,10 @@ Limitations: this is base-color sampling with simple diffuse lighting, not full 
 ## Instance normal transforms
 
 GPU scene draws now upload both the model-view-projection matrix and an inverse-transpose normal matrix for each glTF instance. The vertex shader applies the normal matrix before passing normals to fragment lighting. This is required when node transforms contain non-uniform scale; applying the position matrix directly to normals would produce incorrect lighting. The standalone mesh diagnostic supplies an identity normal matrix. Singular transforms are rejected instead of producing undefined lighting.
+
+
+## Balanced material-lighting pass (2026-12-30)
+
+The mesh fragment shader now uses the glTF metallic and roughness factors in a more structured low-cost lighting approximation. It evaluates a GGX-inspired normal distribution, Schlick Fresnel, and a compact geometry term, then combines energy-reduced diffuse and specular contributions. A hemispheric ambient fill keeps surfaces readable when their normals face away from the key light. This is intended as an incremental quality improvement for the balanced 8 GB RAM target, not a claim of full glTF-conformant PBR.
+
+Commit: 82bbee5a6d70e38f53b1145604f7f2799ba0e29e. CI verification is not yet confirmed. The normal application still uses the software renderer by default, and the GPU scene path still requires physical-device visual testing.
