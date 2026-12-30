@@ -2,6 +2,17 @@
 
 Milestones are complete only after code and a reproducible check exist in the repository.
 
+## Visual identity and art direction
+
+SUMY LIFE must have one coherent, contemporary visual identity. The visual quality target is comparable in ambition to a modern open-world title such as GTA V, while all art direction, assets, interface layouts, characters, vehicles, audio and world content remain original or properly licensed. GTA V is a quality and presentation reference only; do not copy its proprietary assets, UI, map, characters, branding or code.
+
+- [ ] Create and approve a visual design bible before large-scale content production: lighting, color grading, materials, architecture, road furniture, vegetation, weather, time of day and level of detail.
+- [ ] Define a consistent realistic/semi-photorealistic target for city environments, character proportions, vehicles, interiors, animation and VFX.
+- [ ] Design a unified modern HUD, phone, map, menus, icons, typography and interaction prompts; avoid mixing unrelated prototype styles.
+- [ ] Establish asset quality budgets and technical standards for geometry, textures, materials, animation, LOD and performance on the target PC.
+- [ ] Build a representative visual benchmark scene in Sumy and review it in-game before scaling production across the city.
+- [ ] Treat prototype content from earlier builds as reusable only after it passes the approved art-direction and technical-quality review; replace or rebuild inconsistent content rather than preserving it for its own sake.
+
 ## Modern open-world design direction
 
 SUMY LIFE should use a contemporary open-world life-simulation format rather than reproduce the original GTA: San Andreas presentation. GTA is a reference for systemic depth and freedom, not a visual, content, or map template.
