@@ -48,7 +48,8 @@ jobs:
           set -euo pipefail
           python tools/osm_to_sumy.py \
             build/sumy-sector/sumy_centre_sample.osm \
-            build/sumy-sector/sumy_centre_sample.json
+            build/sumy-sector/sumy_centre_sample.json \
+            --clip-bounds 50.9032 34.7920 50.9122 34.8042
           python tools/sumy_json_to_gltf.py \
             build/sumy-sector/sumy_centre_sample.json \
             build/sumy-sector/sumy_centre_sample.gltf
