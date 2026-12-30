@@ -12,11 +12,11 @@ from pathlib import Path
 from typing import Any
 
 MATERIALS = {
-    "road": {"name": "Asphalt", "baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92},
-    "building": {"name": "Building plaster", "baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88},
-    "green": {"name": "Grass", "baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0},
-    "water": {"name": "Water", "baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3},
-    "poi": {"name": "Public place", "baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85},
+    "road": {"name": "Asphalt", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92}},
+    "building": {"name": "Building plaster", "pbrMetallicRoughness": {"baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
+    "green": {"name": "Grass", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}},
+    "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
+    "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -125,7 +125,7 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
         return False
     for ia, ib, ic in triangles:
         a, b, c = points[ia], points[ib], points[ic]
-        builder.triangle((a[0], y, a[1]), (b[0], y, b[1]), (c[0], y, c[1]),
+        builder.triangle((a[0], y, a[1]), (c[0], y, c[1]), (b[0], y, b[1]),
                          (0.0, 1.0, 0.0),
                          (a[0] * 0.1, a[1] * 0.1), (b[0] * 0.1, b[1] * 0.1), (c[0] * 0.1, c[1] * 0.1))
     return True
@@ -140,7 +140,7 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
         return False
     for ia, ib, ic in triangles:
         a, b, c = points[ia], points[ib], points[ic]
-        builder.triangle((a[0], height, a[1]), (b[0], height, b[1]), (c[0], height, c[1]),
+        builder.triangle((a[0], height, a[1]), (c[0], height, c[1]), (b[0], height, b[1]),
                          (0.0, 1.0, 0.0))
     ccw = _area(points) > 0
     for i, a in enumerate(points):
@@ -153,8 +153,12 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
         p0, p1 = (a[0], 0.0, a[1]), (b[0], 0.0, b[1])
         p2, p3 = (b[0], height, b[1]), (a[0], height, a[1])
         u = length / 4.0
-        builder.triangle(p0, p1, p2, normal, (0, 0), (u, 0), (u, height / 4.0))
-        builder.triangle(p0, p2, p3, normal, (0, 0), (u, height / 4.0), (0, height / 4.0))
+        if ccw:
+            builder.triangle(p0, p2, p1, normal, (0, 0), (u, height / 4.0), (u, 0))
+            builder.triangle(p0, p3, p2, normal, (0, 0), (0, height / 4.0), (u, height / 4.0))
+        else:
+            builder.triangle(p0, p1, p2, normal, (0, 0), (u, 0), (u, height / 4.0))
+            builder.triangle(p0, p2, p3, normal, (0, 0), (u, height / 4.0), (0, height / 4.0))
     return True
 
 
@@ -171,8 +175,8 @@ def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> 
         ox, oz = -dz / length * half, dx / length * half
         a, b = (ax + ox, -0.03, az + oz), (ax - ox, -0.03, az - oz)
         c, d = (bx - ox, -0.03, bz - oz), (bx + ox, -0.03, bz + oz)
-        builder.triangle(a, b, c, (0, 1, 0), (0, 0), (0, 1), (length / 5, 1))
-        builder.triangle(a, c, d, (0, 1, 0), (0, 0), (length / 5, 1), (length / 5, 0))
+        builder.triangle(a, c, b, (0, 1, 0), (0, 0), (length / 5, 1), (0, 1))
+        builder.triangle(a, d, c, (0, 1, 0), (0, 0), (length / 5, 0), (length / 5, 1))
         added += 1
     return added
 
@@ -230,7 +234,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     meshes = []
     nodes = []
     scene_meshes = []
-    for material_index, (key, builder) in enumerate(builders.items()):
+    gltf_materials = []
+    for key, builder in builders.items():
         if not builder.indices:
             continue
         while len(binary) % 4:
@@ -260,6 +265,8 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         buffer_views.append({"buffer": 0, "byteOffset": index_offset, "byteLength": len(binary) - index_offset, "target": 34963})
         index_accessor = len(accessors)
         accessors.append({"bufferView": index_view, "byteOffset": 0, "componentType": 5125, "count": len(builder.indices), "type": "SCALAR", "min": [min(builder.indices)], "max": [max(builder.indices)]})
+        material_index = len(gltf_materials)
+        gltf_materials.append(MATERIALS[key])
         mesh_index = len(meshes)
         meshes.append({"name": key, "primitives": [{"attributes": {"POSITION": position_accessor, "NORMAL": normal_accessor, "TEXCOORD_0": uv_accessor}, "indices": index_accessor, "material": material_index, "mode": 4}]})
         nodes.append({"name": key, "mesh": mesh_index})
@@ -271,7 +278,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "scenes": [{"nodes": list(range(len(nodes)))}],
         "nodes": nodes,
         "meshes": meshes,
-        "materials": [MATERIALS[key] for key, builder in builders.items() if builder.indices],
+        "materials": gltf_materials,
         "buffers": [{"byteLength": len(binary), "uri": "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")}],
         "bufferViews": buffer_views,
         "accessors": accessors,
