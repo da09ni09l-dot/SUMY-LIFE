@@ -6,14 +6,29 @@
     "currency": "UAH",
     "currency_symbol": "₴",
     "coordinate_system": "WGS84",
-    "streaming": { "enabled": true, "load_radius_m": 450, "unload_radius_m": 650 }
+    "streaming": {
+      "enabled": true,
+      "load_radius_m": 450,
+      "unload_radius_m": 650
+    }
   },
   "districts": [
-    "Центр", "Хіммістечко", "9-й мікрорайон", "12-й мікрорайон",
-    "Роменський", "Курський", "Басівка", "Добровільна",
-    "Приватний сектор", "Промислові зони"
+    "Центр",
+    "Хіммістечко",
+    "9-й мікрорайон",
+    "12-й мікрорайон",
+    "Роменський",
+    "Курський",
+    "Басівка",
+    "Добровільна",
+    "Приватний сектор",
+    "Промислові зони"
   ],
-  "landmarks": ["Річка Псел", "Мости", "Парки"],
+  "landmarks": [
+    "Річка Псел",
+    "Мости",
+    "Парки"
+  ],
   "performance_targets": {
     "minimum_ram_gb": 8,
     "target_resolution": "1280x720",
@@ -23,5 +38,20 @@
   "notes": [
     "District list is an initial planning list, not a final verified city dataset.",
     "Performance values are design targets and have not yet been benchmarked."
-  ]
+  ],
+  "geography": {
+    "source": "OpenStreetMap",
+    "osm_city_relation_id": 3678531,
+    "source_coordinate_system": "WGS84",
+    "runtime_projection": "local_equirectangular",
+    "local_origin": {
+      "latitude": 50.9077,
+      "longitude": 34.7981
+    },
+    "runtime_units": "meters",
+    "initial_sector_size_m": 500,
+    "attribution": "© OpenStreetMap contributors",
+    "license": "ODbL-1.0",
+    "note": "The origin and sector size are initial engineering defaults. Validate sector boundaries and performance against a real extract before locking the world grid."
+  }
 }
