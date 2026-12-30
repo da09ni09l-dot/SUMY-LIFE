@@ -42,6 +42,10 @@ class SumySectorBuilderTests(unittest.TestCase):
                 "tags": {"leisure": "park"},
                 "geometry": {"type": "Polygon", "coordinates": [[[22, 2], [28, 2], [28, 8], [22, 8], [22, 2]]]}
             }],
+            "points_of_interest": [{
+                "tags": {"highway": "bus_stop", "name": "Тестова зупинка"},
+                "geometry": {"type": "Point", "coordinates": [5, 1]}
+            }],
             "water": [{
                 "tags": {"waterway": "stream"},
                 "geometry": {"type": "LineString", "coordinates": [[0, 5], [20, 5]]}
@@ -55,7 +59,9 @@ class SumySectorBuilderTests(unittest.TestCase):
         self.assertEqual(counts["road_segments"], 2)
         self.assertEqual(counts["waterway_segments"], 1)
         self.assertEqual(counts["green_polygons"], 1)
-        self.assertEqual(counts["mesh_count"], 13)
+        self.assertEqual(counts["bus_stop_signs"], 1)
+        self.assertGreater(len(next(m for m in gltf["meshes"] if m["name"] == "bus_stop")["primitives"]), 0)
+        self.assertEqual(counts["mesh_count"], 14)
         self.assertEqual(counts["entrance_doors"], 2)
         self.assertEqual(counts["entrance_details"], 2)
         self.assertGreater(len(next(m for m in gltf["meshes"] if m["name"] == "entrance_steps")["primitives"]), 0)
