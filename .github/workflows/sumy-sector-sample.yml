@@ -163,13 +163,13 @@ jobs:
                   "Runtime day/night occupancy lighting is not yet implemented."
               ]
           }
-          (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
-          (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\\nLicense: ODbL-1.0\\n", encoding="utf-8")
+          (root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          (root / "ATTRIBUTION.txt").write_text(manifest["attribution"] + "\nLicense: ODbL-1.0\n", encoding="utf-8")
           (root / "README.txt").write_text(
-              "SUMY LIFE — " + manifest["world"] + "\\n"
-              "Files: raw OSM XML, projected sector JSON, generated glTF, manifest and attribution.\\n"
-              "This is a procedural blockout, not the final in-game presentation.\\n"
-              + manifest["attribution"] + "\\nLicense: ODbL-1.0\\n",
+              "SUMY LIFE — " + manifest["world"] + "\n"
+              "Files: raw OSM XML, projected sector JSON, generated glTF, manifest and attribution.\n"
+              "This is a procedural blockout, not the final in-game presentation.\n"
+              + manifest["attribution"] + "\nLicense: ODbL-1.0\n",
               encoding="utf-8")
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
