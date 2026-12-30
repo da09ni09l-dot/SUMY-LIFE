@@ -93,3 +93,16 @@ This is the first material/texture sampling path, not full glTF PBR: metallic an
 The GPU scene draw path now uploads a second 4x4 transform uniform containing the inverse-transpose of each glTF instance's upper-left 3x3 world transform. The mesh vertex shader applies this matrix to vertex normals before fragment lighting. This prevents non-uniform node scaling from incorrectly skewing normals and therefore the material lighting. Singular or non-finite instance normal transforms are rejected during rendering with an explicit error. The standalone indexed-mesh diagnostic uses an identity normal matrix.
 
 This change is part of the GPU scene diagnostic path; it does not yet add a gameplay camera, a city scene, or a physical-GPU visual validation.
+
+
+## Approved balanced visual-quality implementation — 2026-12-30
+
+The first code slice after approval of the balanced graphics direction updates the GPU mesh fragment shader to use a more stable metallic/roughness lighting approximation:
+
+- Evaluate a GGX-inspired normal distribution and Schlick Fresnel term using the glTF metallic and roughness factors already extracted by the loader.
+- Add a low-cost hemispheric ambient fill so surfaces facing away from the key light retain readable detail.
+- Keep the shader inexpensive and avoid introducing expensive screen-space effects as part of the 8 GB RAM target.
+
+Commit: 82bbee5a6d70e38f53b1145604f7f2799ba0e29e.
+
+Verification status: shader source has been committed, but no workflow run has yet been returned for this commit. Do not mark this slice verified until DXC compilation, Windows build and CTest are confirmed. Physical GPU visual validation remains outstanding. This does not yet change the normal application launch from the software renderer or create the first Sumy location.
