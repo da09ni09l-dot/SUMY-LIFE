@@ -197,14 +197,16 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
 
     building_count = 0
     for building in world.get("buildings", []):
-        if building.get("geometry", {}).get("type") != "Polygon":
+        geometry = building.get("geometry", {})
+        polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
+        if geometry.get("type") not in {"Polygon", "MultiPolygon"}:
             skipped_polygons += 1
             continue
-        if _extrude_building(builders["building"], building["geometry"]["coordinates"],
-                             _height(building.get("tags", {}))):
-            building_count += 1
-        else:
-            skipped_polygons += 1
+        for rings in polygons:
+            if _extrude_building(builders["building"], rings, _height(building.get("tags", {}))):
+                building_count += 1
+            else:
+                skipped_polygons += 1
 
     green_count = 0
     for feature in world.get("green_areas", []):
