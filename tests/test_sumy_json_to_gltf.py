@@ -55,7 +55,7 @@ class SumySectorBuilderTests(unittest.TestCase):
         self.assertEqual(counts["road_segments"], 2)
         self.assertEqual(counts["waterway_segments"], 1)
         self.assertEqual(counts["green_polygons"], 1)
-        self.assertEqual(counts["mesh_count"], 9)
+        self.assertEqual(counts["mesh_count"], 11)
         self.assertEqual(counts["entrance_doors"], 2)
         self.assertEqual(counts["entrance_details"], 2)
         self.assertGreater(len(next(m for m in gltf["meshes"] if m["name"] == "entrance_steps")["primitives"]), 0)
