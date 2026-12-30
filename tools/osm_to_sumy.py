@@ -71,38 +71,38 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
     try:
         with input_path.open("rb") as source_stream:
             for event, element in ET.iterparse(source_stream, events=("end",)):
-            if element.tag == "node":
-                osm_id = element.attrib.get("id")
-                if not osm_id:
-                    warnings.append("Skipped node without id")
-                    element.clear()
-                    continue
-                try:
-                    lon = float(element.attrib["lon"])
-                    lat = float(element.attrib["lat"])
-                    xy = project_lon_lat(lon, lat, origin_lon, origin_lat)
-                except (KeyError, ValueError) as exc:
-                    warnings.append(f"Skipped node {osm_id}: {exc}")
-                    element.clear()
-                    continue
-                nodes[osm_id] = xy
-                tags = _tags(element)
-                if tags and (POI_KEYS.intersection(tags) or tags.get("highway") == "bus_stop"
-                             or tags.get("railway") in {"tram_stop", "station"}):
-                    item: dict[str, Any] = {
-                        "source": {"type": "node", "id": osm_id},
-                        "tags": tags,
-                        "geometry": {"type": "Point", "coordinates": list(xy)},
-                    }
-                    if "name" in tags:
-                        item["name"] = tags["name"]
-                    node_pois.append(item)
-            elif element.tag == "way":
-                osm_id = element.attrib.get("id")
-                refs = [nd.attrib["ref"] for nd in element.findall("nd") if "ref" in nd.attrib]
-                tags = _tags(element)
-                if osm_id and tags:
-                    ways.append((osm_id, refs, tags))
+                if element.tag == "node":
+                    osm_id = element.attrib.get("id")
+                    if not osm_id:
+                        warnings.append("Skipped node without id")
+                        element.clear()
+                        continue
+                    try:
+                        lon = float(element.attrib["lon"])
+                        lat = float(element.attrib["lat"])
+                        xy = project_lon_lat(lon, lat, origin_lon, origin_lat)
+                    except (KeyError, ValueError) as exc:
+                        warnings.append(f"Skipped node {osm_id}: {exc}")
+                        element.clear()
+                        continue
+                    nodes[osm_id] = xy
+                    tags = _tags(element)
+                    if tags and (POI_KEYS.intersection(tags) or tags.get("highway") == "bus_stop"
+                                 or tags.get("railway") in {"tram_stop", "station"}):
+                        item: dict[str, Any] = {
+                            "source": {"type": "node", "id": osm_id},
+                            "tags": tags,
+                            "geometry": {"type": "Point", "coordinates": list(xy)},
+                        }
+                        if "name" in tags:
+                            item["name"] = tags["name"]
+                        node_pois.append(item)
+                elif element.tag == "way":
+                    osm_id = element.attrib.get("id")
+                    refs = [nd.attrib["ref"] for nd in element.findall("nd") if "ref" in nd.attrib]
+                    tags = _tags(element)
+                    if osm_id and tags:
+                        ways.append((osm_id, refs, tags))
                 if element.tag in {"node", "way"}:
                     element.clear()
     except ET.ParseError as exc:
