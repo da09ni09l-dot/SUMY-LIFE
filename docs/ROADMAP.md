@@ -2,6 +2,19 @@
 
 Milestones are complete only after code and a reproducible check exist in the repository.
 
+## 3D world depth, surfaces and material quality
+
+SUMY LIFE must never present the city as a flat plane with untextured box buildings. The target is a layered, physically dimensional 3D environment with authored surface detail and coherent materials.
+
+- [ ] Use real 3D geometry for terrain elevation, curbs, sidewalks, building facades, balconies, roofs, entrances, stairs and street furniture; avoid relying on flat cards for major world structures.
+- [ ] Create textured road and sidewalk surfaces with appropriate roughness/normal detail, markings, patches, cracks, drains and manholes where appropriate.
+- [ ] Give buildings material variation and facade detail: brick, plaster, concrete, glass, metal, window frames, doors, balconies and roof elements.
+- [ ] Add layered street and courtyard props such as trees, fences, benches, signs, lighting, bins and playground equipment.
+- [ ] Support physically based material inputs where appropriate (base color, normal, roughness, metallic, ambient occlusion) with sensible fallbacks for low-end hardware.
+- [ ] Use baked or efficiently rendered lighting, shadows and ambient occlusion where needed; do not promise expensive effects without performance testing.
+- [ ] Ensure interiors have actual 3D room structure, floors, ceilings, walls, doors, furniture and light sources.
+- [ ] Define texture resolution, geometry density, LOD and memory budgets so the visual target remains compatible with the 8 GB RAM minimum goal.
+
 ## Visual identity and art direction
 
 SUMY LIFE must have one coherent, contemporary visual identity. The visual quality target is comparable in ambition to a modern open-world title such as GTA V, while all art direction, assets, interface layouts, characters, vehicles, audio and world content remain original or properly licensed. GTA V is a quality and presentation reference; UKRAINE GTA is an additional reference for recognizable Ukrainian urban atmosphere, local businesses, vehicles and role-play context. Both are references only: do not copy proprietary assets, UI, maps, characters, branding or code. SUMY LIFE must use original or properly licensed content and a more detailed, coherent visual standard of its own.
