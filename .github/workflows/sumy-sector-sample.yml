@@ -6,7 +6,7 @@ on:
       preset:
         description: "Prepared Sumy district/sector"
         required: true
-        default: "sumy_centre"
+        default: "9_mikroraion"
         type: choice
         options:
           - sumy_centre
@@ -65,7 +65,7 @@ jobs:
       WEST_OVERRIDE: ${{ inputs.west || '' }}
       NORTH_OVERRIDE: ${{ inputs.north || '' }}
       EAST_OVERRIDE: ${{ inputs.east || '' }}
-      PRESET: ${{ inputs.preset || 'khimmistechko' }}
+      PRESET: ${{ inputs.preset || '9_mikroraion' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
