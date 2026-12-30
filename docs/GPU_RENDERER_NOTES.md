@@ -205,3 +205,10 @@ GPU scene draws now upload both the model-view-projection matrix and an inverse-
 The mesh fragment shader now uses the glTF metallic and roughness factors in a more structured low-cost lighting approximation. It evaluates a GGX-inspired normal distribution, Schlick Fresnel, and a compact geometry term, then combines energy-reduced diffuse and specular contributions. A hemispheric ambient fill keeps surfaces readable when their normals face away from the key light. This is intended as an incremental quality improvement for the balanced 8 GB RAM target, not a claim of full glTF-conformant PBR.
 
 Commit: 82bbee5a6d70e38f53b1145604f7f2799ba0e29e. CI verification is not yet confirmed. The normal application still uses the software renderer by default, and the GPU scene path still requires physical-device visual testing.
+
+
+## glTF tangent-space normal maps (2026-12-30)
+
+Material loading retains the glTF `normalTexture` image index and scale. Normal images are marked as linear data and uploaded as `R8G8B8A8_UNORM`; base-color images continue to use sRGB format when supported. The GPU mesh pipeline declares a second fragment sampler and binds base-color and normal textures independently. The vertex stage forwards world-space position, and the fragment stage derives tangent/bitangent directions from screen-space derivatives of world position and UV coordinates, then transforms the sampled tangent-space normal before the existing lighting calculation. This derivative-based frame avoids requiring a glTF TANGENT vertex attribute for the initial path.
+
+The loader and upload validation reject an image assigned to both base-color and normal-map slots because those uses need distinct color-space interpretations. glTF texture transforms and non-default texture-coordinate sets are not implemented yet. Regression coverage checks normal texture reference, scale, linear-data classification, and conflicting image-role rejection. Windows CI and physical GPU appearance still require verification.
