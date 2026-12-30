@@ -328,6 +328,33 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
                 }
             }
         }
+        if (source.normal_texture.texture && source.normal_texture.texture->image) {
+            const cgltf_image* image=source.normal_texture.texture->image;
+            material.normalTextureScale=source.normal_texture.scale;
+            if (!std::isfinite(material.normalTextureScale)) {
+                error="glTF normal texture scale is not finite";
+                scene={};
+                return false;
+            }
+            for (cgltf_size imageIndex = 0; imageIndex < asset.data->images_count; ++imageIndex) {
+                if (image == &asset.data->images[imageIndex]) {
+                    material.normalImageIndex = static_cast<std::int32_t>(imageIndex);
+                    break;
+                }
+            }
+            if (material.normalImageIndex < 0) {
+                error="glTF normal texture references an image outside the asset image array";
+                scene={};
+                return false;
+            }
+            GltfImageData& normalImage=scene.images[static_cast<std::size_t>(material.normalImageIndex)];
+            if (normalImage.linearData) {
+                error="A glTF image cannot currently be shared by base-color and normal-map slots";
+                scene={};
+                return false;
+            }
+            normalImage.linearData=true;
+        }
         scene.materials.push_back(material);
     }
 
