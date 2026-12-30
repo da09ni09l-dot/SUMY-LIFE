@@ -119,8 +119,10 @@ OpenStreetMap is the primary candidate for vector geography under ODbL with attr
   - [x] Add offline OSM XML to local-metric JSON converter with roads, building footprints, waterways, green areas and POIs
   - [x] Add converter regression tests and Windows CI execution
   - [ ] Import and review a real Sumy OSM extract
-  - [ ] Assemble OSM relation multipolygons and inner rings
-  - [ ] Generate 3D sector meshes and load them into the regular gameplay scene
+  - [x] Assemble OSM relation multipolygons and inner rings, including hole assignment (Windows CI tested)
+  - [x] Generate first embedded glTF 2.0 blockout meshes: road ribbons, extruded building shells, parks, water and waterways (Python tests added; latest CI verification pending)
+  - [ ] Download and validate a real Sumy extract, then generate its first sector
+  - [ ] Load the generated sector into the regular gameplay camera, collision/navigation and streaming systems
 - [ ] City-sector streaming
 - [ ] Building placement and LOD
 - [ ] Collision and navigation foundations
