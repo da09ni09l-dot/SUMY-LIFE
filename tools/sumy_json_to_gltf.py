@@ -288,7 +288,7 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
 def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> int:
     """Add restrained low-poly window panels to each exterior wall."""
     added = 0
-    floor_levels = [y for y in (1.25 + 2.8 * floor for floor in range(max(0, int((height - 1.0) / 2.8))))
+    floor_levels = [y for y in (2.35 + 2.8 * floor for floor in range(max(0, int((height - 1.0) / 2.8))))
                     if y + 1.15 < height - 0.25]
     for i, a in enumerate(points):
         b = points[(i + 1) % len(points)]
@@ -392,6 +392,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             curb_segments += curb_count
 
     building_count = 0
+    entrance_count = 0
     window_count = 0
     for building in world.get("buildings", []):
         geometry = building.get("geometry", {})
@@ -404,6 +405,10 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             clipped_rings = [_clip_ring(_clean_ring(rings[0]), clip_bounds)] if rings else []
             if _extrude_building(builders["building"], rings, height, clip_bounds, builders["door"], builders["doorframe"]):
                 building_count += 1
+                if clipped_rings and len(clipped_rings[0]) >= 3 and max(
+                    math.dist(clipped_rings[0][i], clipped_rings[0][(i + 1) % len(clipped_rings[0])])
+                    for i in range(len(clipped_rings[0]))) >= 2.4:
+                    entrance_count += 1
                 if clipped_rings and len(clipped_rings[0]) >= 3:
                     window_count += _add_facade_windows(builders["window"], clipped_rings[0], height)
             else:
