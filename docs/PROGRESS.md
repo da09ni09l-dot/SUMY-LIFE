@@ -16,7 +16,8 @@ Updated: 2026-12-30.
 - [x] Windows CI run 52713765683 passed Python OSM tests, CMake configure, C++ build and CTest for the first real-data sector pipeline.
 - [x] Download and convert a real central-Sumy OSM sample through the automated workflow (run 52713723337, completed successfully).
 - [x] Generate and archive the first real-data glTF blockout: 365 building footprints, 205 roads, 72 green areas, 4 water features, 498 POIs; 27,258 vertices and 9,086 triangles across four mesh/material groups. The extract contains 24,587 nodes, 2,449 ways and 30 relations.
-- [x] Add procedural exterior window panels to generated building facades; builder regression test added. Sector artifact workflow 52714156361 completed successfully with the updated generator.
+- [x] Add procedural exterior window panels to generated building facades; builder regression test added.
+- [x] Generate ground-level entrance openings in suitable building facades, with separate door-leaf and frame meshes so the future interaction system can animate doors. Regression test covers entrance generation. This is static geometry only; opening/hinge animation, player collision passage and seamless interior traversal are not implemented yet. Sector artifact workflow 52714156361 completed successfully with the updated generator.
 - [ ] Confirm Windows C++ CI for the new facade-window builder test (run 52714185509 is in progress).
 - [x] Clip the sample geometry to its approximately 0.86 × 1.0 km extraction area so long OSM river features do not distort the sector bounds.
 - [ ] Connect generated sectors to the regular gameplay camera, collision/navigation and sector streaming.
