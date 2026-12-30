@@ -5,8 +5,8 @@ on:
     inputs:
       preset:
         description: "Prepared Sumy district/sector"
-        required: false
-        default: ""
+        required: true
+        default: "sumy_centre"
         type: choice
         options:
           - sumy_centre
@@ -14,9 +14,9 @@ on:
           - 12_mikroraion
           - romenskyi_masyv
       area_slug:
-        description: "Sector identifier, e.g. sumy_centre or khimmistechko"
-        required: true
-        default: "sumy_centre"
+        description: "Optional sector identifier override"
+        required: false
+        default: ""
         type: string
       area_name:
         description: "Human-readable area name"
@@ -98,11 +98,17 @@ jobs:
           north = float(os.environ.get("NORTH_OVERRIDE") or north)
           east = float(os.environ.get("EAST_OVERRIDE") or east)
           # Presets are starting extraction windows, not claims of official district borders.
+          if not slug.replace("_", "").isalnum() or slug.lower() != slug:
+              raise SystemExit("AREA_SLUG must contain only lowercase letters, digits and underscores")
+          if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+              raise SystemExit("Invalid WGS84 sector bounds")
+          if north - south > 0.03 or east - west > 0.03:
+              raise SystemExit("Sector is too large for this first-pass build (maximum 0.03 degrees per side)")
           env = Path(os.environ["GITHUB_ENV"])
           with env.open("a", encoding="utf-8") as stream:
-              stream.write(f"AREA_SLUG={slug}\\n")
-              stream.write(f"AREA_NAME={name}\\n")
-              stream.write(f"SOUTH={south}\\nWEST={west}\\nNORTH={north}\\nEAST={east}\\n")
+              stream.write(f"AREA_SLUG={slug}\n")
+              stream.write(f"AREA_NAME={name}\n")
+              stream.write(f"SOUTH={south}\nWEST={west}\nNORTH={north}\nEAST={east}\n")
           PY
           [[ "$AREA_SLUG" =~ ^[a-z0-9_]+$ ]] || { echo "AREA_SLUG must contain only lowercase letters, digits and underscores" >&2; exit 1; }
           python - <<'PY'
