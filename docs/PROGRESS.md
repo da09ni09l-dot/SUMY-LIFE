@@ -14,11 +14,13 @@ Updated: 2026-12-30.
 - [x] Add `tools/sumy_json_to_gltf.py`: build embedded glTF 2.0 with road ribbons, extruded building shells, flat park/water surfaces, stream/river ribbons and basic PBR material factors.
 - [x] Add Python tests for concave footprint triangulation, building extrusion, roads, park/water geometry and glTF material/accessor references.
 - [ ] Confirm the latest Windows CI run for all Python world-data tests plus the C++ build/CTest (run 52712941211 is in progress).
-- [ ] Download and inspect a real Sumy OSM extract; no real city extract has yet been converted into a 3D sector.
+- [x] Download and convert a real central-Sumy OSM sample through the automated workflow (run 52713723337, completed successfully).
+- [x] Generate and archive the first real-data glTF blockout: 365 building footprints, 205 roads, 72 green areas, 4 water features, 498 POIs; 27,258 vertices and 9,086 triangles across four mesh/material groups. The extract contains 24,587 nodes, 2,449 ways and 30 relations.
+- [x] Clip the sample geometry to its approximately 0.86 × 1.0 km extraction area so long OSM river features do not distort the sector bounds.
 - [ ] Connect generated sectors to the regular gameplay camera, collision/navigation and sector streaming.
 - [ ] Add terrain elevation, sidewalks, curbs, road markings, facade details, windows, roofs and street furniture.
 
-The pipeline now reaches intermediate 3D glTF generation from OSM-derived JSON, but no real Sumy extract has yet been downloaded and rendered. The first glTF builder is an intentionally simple blockout: building heights use OSM height/levels tags or a 9 m placeholder, and polygons with inner holes are skipped at mesh generation rather than filled incorrectly. The GPU scene diagnostic can load a generated glTF, but physical GPU runtime verification and integration into the regular game world remain pending. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
+The pipeline now downloads real central-Sumy OSM data and generates an archived glTF blockout. The first glTF builder is intentionally simple: building heights use OSM height/levels tags or a 9 m placeholder, and polygons with inner holes are skipped at mesh generation rather than filled incorrectly. The generated sector has not yet been loaded into the regular gameplay world; physical GPU runtime verification and camera/collision/streaming integration remain pending. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
 
 Updated: 2026-12-29
 
