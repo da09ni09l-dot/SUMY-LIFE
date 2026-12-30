@@ -17,6 +17,7 @@ MATERIALS = {
     "green": {"name": "Grass", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.32, 0.13, 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}},
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
     "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
+    "window": {"name": "Blue-grey exterior glazing", "pbrMetallicRoughness": {"baseColorFactor": [0.20, 0.34, 0.40, 1.0], "metallicFactor": 0.18, "roughnessFactor": 0.28}},
 }
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
@@ -245,6 +246,38 @@ def _extrude_building(builder: MeshBuilder, rings: list[list[list[float]]], heig
     return True
 
 
+def _add_facade_windows(builder: MeshBuilder, points: list[tuple[float, float]], height: float) -> int:
+    """Add restrained low-poly window panels to each exterior wall."""
+    added = 0
+    floor_levels = [y for y in (1.25 + 2.8 * floor for floor in range(max(0, int((height - 1.0) / 2.8))))
+                    if y + 1.15 < height - 0.25]
+    for i, a in enumerate(points):
+        b = points[(i + 1) % len(points)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dz)
+        if length < 3.2:
+            continue
+        nx, nz = dz / length, -dx / length
+        count = max(1, int(length // 3.2))
+        for slot in range(count):
+            center_t = (slot + 0.5) / count
+            half_width = min(0.62, length / count * 0.22)
+            for y in floor_levels:
+                center_x = a[0] + dx * center_t
+                center_z = a[1] + dz * center_t
+                left_t = center_t - half_width / length
+                right_t = center_t + half_width / length
+                p0 = (a[0] + dx * left_t + nx * 0.045, y, a[1] + dz * left_t + nz * 0.045)
+                p1 = (a[0] + dx * right_t + nx * 0.045, y, a[1] + dz * right_t + nz * 0.045)
+                p2 = (p1[0], y + 1.15, p1[2])
+                p3 = (p0[0], y + 1.15, p0[2])
+                normal = (nx, 0.0, nz)
+                builder.triangle(p0, p1, p2, normal)
+                builder.triangle(p0, p2, p3, normal)
+                added += 1
+    return added
+
+
 def _add_road(builder: MeshBuilder, coords: list[list[float]], width: float) -> int:
     added = 0
     half = width * 0.5
@@ -281,6 +314,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             road_segments += _add_road(builders["road"], line, width)
 
     building_count = 0
+    window_count = 0
     for building in world.get("buildings", []):
         geometry = building.get("geometry", {})
         polygons = geometry.get("coordinates", []) if geometry.get("type") == "MultiPolygon" else [geometry.get("coordinates", [])]
@@ -288,8 +322,12 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             skipped_polygons += 1
             continue
         for rings in polygons:
-            if _extrude_building(builders["building"], rings, _height(building.get("tags", {})), clip_bounds):
+            height = _height(building.get("tags", {}))
+            clipped_rings = [_clip_ring(_clean_ring(rings[0]), clip_bounds)] if rings else []
+            if _extrude_building(builders["building"], rings, height, clip_bounds):
                 building_count += 1
+                if clipped_rings and len(clipped_rings[0]) >= 3:
+                    window_count += _add_facade_windows(builders["window"], clipped_rings[0], height)
             else:
                 skipped_polygons += 1
 
@@ -380,6 +418,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     output_path.write_text(json.dumps(gltf, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return {
         "buildings_extruded": building_count,
+        "facade_window_panels": window_count,
         "road_segments": road_segments,
         "green_polygons": green_count,
         "water_polygons": water_count,
