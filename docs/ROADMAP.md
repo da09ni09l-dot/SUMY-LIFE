@@ -116,6 +116,23 @@ Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode wi
 - [ ] Police, medical and emergency services
 - [ ] Audio, weather, day/night and optimization
 
+
+## Future online multiplayer architecture
+
+Online multiplayer is a planned core direction for SUMY LIFE, not a later bolt-on. The first playable version may be developed offline, but gameplay systems and world state should be designed so they can later run in an authoritative server environment.
+
+- [ ] Define an authoritative server model for player movement, interactions, economy, ownership and shared world state; clients must not be trusted to decide valuable outcomes.
+- [ ] Separate simulation/gameplay rules from rendering and local input so the same rules can run on a dedicated server without a GPU.
+- [ ] Define versioned network messages and entity identifiers for players, vehicles, doors, shops and world objects.
+- [ ] Add client prediction and server reconciliation for responsive movement, with interpolation for remote players and vehicles.
+- [ ] Design persistence around server-owned accounts, characters, inventory, money, properties and vehicle ownership.
+- [ ] Plan authentication, session/lobby flow, reconnect handling, server-side validation, rate limits and abuse protection.
+- [ ] Add scalable city-region/interest management so clients receive updates only for nearby relevant entities.
+- [ ] Keep single-player/offline development and automated tests possible without a live server.
+- [ ] Add dedicated-server, multi-client integration tests before declaring multiplayer features complete.
+
+Online status: planned architecture only. No networking, accounts, dedicated servers, matchmaking or multiplayer gameplay are implemented yet.
+
 ## Definition of done
 
 A feature is not complete merely because it is planned or described. It needs implementation, a test or reproducible manual check, and documentation of known limitations.
