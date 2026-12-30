@@ -348,14 +348,17 @@ bool GltfAssetLoader::loadScene(const std::filesystem::path& path, GltfSceneData
                 return false;
             }
             GltfImageData& normalImage=scene.images[static_cast<std::size_t>(material.normalImageIndex)];
-            if (normalImage.linearData) {
-                error="A glTF image cannot currently be shared by base-color and normal-map slots";
-                scene={};
-                return false;
-            }
             normalImage.linearData=true;
         }
         scene.materials.push_back(material);
+    }
+    for (const GltfMaterial& material : scene.materials) {
+        if (material.baseColorImageIndex >= 0 &&
+            scene.images[static_cast<std::size_t>(material.baseColorImageIndex)].linearData) {
+            error="A glTF image cannot currently be shared by base-color and normal-map slots";
+            scene={};
+            return false;
+        }
     }
 
     std::unordered_map<const cgltf_mesh*,std::uint32_t> meshLookup;
