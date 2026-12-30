@@ -89,6 +89,19 @@ SUMY LIFE should use a contemporary open-world life-simulation format rather tha
 
 Implementation notes: docs/GPU_RENDERER_NOTES.md. Run the dedicated test mode with `--gpu-triangle-test`; runtime behavior still needs verification on a supported GPU.
 
+## City-first development priority
+
+The next major content goal is a recognizable, geographically grounded Sumy city shell before expanding life-simulation features. Use lessons from Ukrainian GTA city projects as production references only; keep all runtime code, assets and world content original or properly licensed. The geographic data pipeline, source links, licensing notes and acceptance criteria are documented in `docs/SUMY_CITY_DATA_PIPELINE.md`.
+
+Priority order:
+1. Import and validate real Sumy geographic data (roads, junctions, building footprints, water, green areas and public places).
+2. Render the first representative Sumy sector in the regular gameplay scene.
+3. Add building massing, sidewalks, street detail, bridges, Psel and city landmarks.
+4. Add verified public-transport stops/routes, road graph and vehicle navigation.
+5. Expand the map district by district; then deepen interiors, NPCs, economy and life simulation.
+
+OpenStreetMap is the primary candidate for vector geography under ODbL with attribution. Sumy public-transport sources are references only until route geometry, current status and reuse rights are verified. Do not treat GPS real-time vehicle positions as a static route/timetable dataset.
+
 ## Milestone 3 — World pipeline
 - [ ] glTF model loading
   - [x] Parse and validate glTF 2.0 assets and extract triangle geometry to CPU arrays (Windows CI build-verified)
