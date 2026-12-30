@@ -18,7 +18,6 @@ MATERIALS = {
     "water": {"name": "Water", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.28, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.3}},
     "poi": {"name": "Public place", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.48, 0.27, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}},
 }
-MAX_POLYGON_VERTICES = 128
 ROAD_WIDTHS = {
     "motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0,
     "tertiary": 6.0, "residential": 5.0, "living_street": 4.0,
@@ -121,8 +120,6 @@ def _polygon_geometry(builder: MeshBuilder, rings: list[list[list[float]]], y: f
     if len(rings) != 1:
         return False
     points = _clean_ring(rings[0])
-    if len(points) > MAX_POLYGON_VERTICES:
-        return False
     triangles = triangulate(points)
     if not triangles:
         return False
