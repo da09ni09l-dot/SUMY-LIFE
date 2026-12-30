@@ -155,7 +155,8 @@ def _relation_area_geometry(relation_id: str, members: list[tuple[str, str, str]
     return {"type": "MultiPolygon", "coordinates": polygons}
 
 
-def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_lon: float) -> dict[str, Any]:
+def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_lon: float,
+                clip_bounds: tuple[float, float, float, float] | None = None) -> dict[str, Any]:
     nodes: dict[str, tuple[float, float]] = {}
     ways: list[tuple[str, list[str], dict[str, str]]] = []
     relations: list[tuple[str, list[tuple[str, str, str]], dict[str, str]]] = []
@@ -271,6 +272,15 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
         else:
             other_areas.append(item)
 
+    projected_clip_bounds = None
+    if clip_bounds is not None:
+        south, west, north, east = clip_bounds
+        if not (-90.0 <= south < north <= 90.0 and -180.0 <= west < east <= 180.0):
+            raise ValueError("clip bounds must be ordered SOUTH WEST NORTH EAST")
+        lower = project_lon_lat(west, south, origin_lon, origin_lat)
+        upper = project_lon_lat(east, north, origin_lon, origin_lat)
+        projected_clip_bounds = [lower[0], lower[1], upper[0], upper[1]]
+
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "world_id": "sumy_ukraine",
@@ -287,6 +297,7 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
             "units": "meters",
             "axis": "x east, y north",
         },
+        "clip_bounds_m": projected_clip_bounds,
         "counts": {
             "nodes": len(nodes), "ways": len(ways), "relations": len(relations), "roads": len(roads),
             "buildings": len(buildings), "water": len(water), "green_areas": len(green),
@@ -313,9 +324,12 @@ def main() -> int:
     parser.add_argument("output", type=Path, help="SUMY LIFE JSON output file")
     parser.add_argument("--origin-lat", type=float, default=50.9077, help="local projection origin latitude (default: Sumy center)")
     parser.add_argument("--origin-lon", type=float, default=34.7981, help="local projection origin longitude (default: Sumy center)")
+    parser.add_argument("--clip-bounds", nargs=4, type=float, metavar=("SOUTH", "WEST", "NORTH", "EAST"),
+                        help="optional WGS84 clipping bounds for a sample sector")
     args = parser.parse_args()
     try:
-        result = convert_osm(args.input, args.output, args.origin_lat, args.origin_lon)
+        clip_bounds = tuple(args.clip_bounds) if args.clip_bounds else None
+        result = convert_osm(args.input, args.output, args.origin_lat, args.origin_lon, clip_bounds)
     except (OSError, ValueError) as exc:
         print(f"OSM conversion failed: {exc}", file=sys.stderr)
         return 2
