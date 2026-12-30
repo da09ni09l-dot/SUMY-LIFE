@@ -63,9 +63,102 @@ def _feature(osm_id: str, tags: dict[str, str], geometry: dict[str, Any]) -> dic
     return result
 
 
+def _assemble_rings(member_way_ids: list[str], ways_by_id: dict[str, tuple[list[str], dict[str, str]]],
+                    nodes: dict[str, tuple[float, float]], warnings: list[str], relation_id: str) -> list[list[str]]:
+    segments = []
+    for way_id in member_way_ids:
+        member = ways_by_id.get(way_id)
+        if member is None:
+            warnings.append(f"Relation {relation_id}: missing member way {way_id}")
+            continue
+        refs = [ref for ref in member[0] if ref in nodes]
+        if len(refs) >= 2:
+            segments.append(refs)
+
+    rings: list[list[str]] = []
+    while segments:
+        chain = segments.pop(0)
+        while chain[0] != chain[-1]:
+            match_index, match_mode = -1, ""
+            for index, segment in enumerate(segments):
+                if segment[0] == chain[-1]:
+                    match_index, match_mode = index, "append"
+                    break
+                if segment[-1] == chain[-1]:
+                    match_index, match_mode = index, "append_reverse"
+                    break
+                if segment[-1] == chain[0]:
+                    match_index, match_mode = index, "prepend"
+                    break
+                if segment[0] == chain[0]:
+                    match_index, match_mode = index, "prepend_reverse"
+                    break
+            if match_index < 0:
+                warnings.append(f"Relation {relation_id}: could not close multipolygon ring")
+                break
+            segment = segments.pop(match_index)
+            if match_mode == "append":
+                chain.extend(segment[1:])
+            elif match_mode == "append_reverse":
+                chain.extend(reversed(segment[:-1]))
+            elif match_mode == "prepend":
+                chain = segment[:-1] + chain
+            else:
+                chain = list(reversed(segment[1:])) + chain
+        if len(chain) >= 4 and chain[0] == chain[-1]:
+            rings.append(chain)
+    return rings
+
+
+def _point_in_ring(point: tuple[float, float], ring: list[tuple[float, float]]) -> bool:
+    x, y = point
+    inside = False
+    previous = ring[-1]
+    for current in ring:
+        x1, y1 = previous
+        x2, y2 = current
+        if (y1 > y) != (y2 > y):
+            crossing_x = (x2 - x1) * (y - y1) / (y2 - y1) + x1
+            if x < crossing_x:
+                inside = not inside
+        previous = current
+    return inside
+
+
+def _relation_area_geometry(relation_id: str, members: list[tuple[str, str, str]],
+                            ways_by_id: dict[str, tuple[list[str], dict[str, str]]],
+                            nodes: dict[str, tuple[float, float]], warnings: list[str]) -> dict[str, Any] | None:
+    outer_ids = [ref for kind, ref, role in members if kind == "way" and role in {"outer", ""}]
+    inner_ids = [ref for kind, ref, role in members if kind == "way" and role == "inner"]
+    outer_rings = _assemble_rings(outer_ids, ways_by_id, nodes, warnings, relation_id)
+    inner_rings = _assemble_rings(inner_ids, ways_by_id, nodes, warnings, relation_id)
+    if not outer_rings:
+        warnings.append(f"Relation {relation_id}: no closed outer ring")
+        return None
+
+    outer_coords = [[nodes[ref] for ref in ring] for ring in outer_rings]
+    inner_coords = [[nodes[ref] for ref in ring] for ring in inner_rings]
+    holes_by_outer: list[list[list[tuple[float, float]]]] = [[] for _ in outer_rings]
+    for hole in inner_coords:
+        owner = next((i for i, outer in enumerate(outer_coords)
+                      if _point_in_ring(hole[0], outer)), None)
+        if owner is None:
+            warnings.append(f"Relation {relation_id}: inner ring is not inside an outer ring")
+        else:
+            holes_by_outer[owner].append(hole)
+
+    polygons = []
+    for outer, holes in zip(outer_coords, holes_by_outer):
+        polygons.append([[list(point) for point in ring] for ring in [outer, *holes]])
+    if len(polygons) == 1:
+        return {"type": "Polygon", "coordinates": polygons[0]}
+    return {"type": "MultiPolygon", "coordinates": polygons}
+
+
 def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_lon: float) -> dict[str, Any]:
     nodes: dict[str, tuple[float, float]] = {}
     ways: list[tuple[str, list[str], dict[str, str]]] = []
+    relations: list[tuple[str, list[tuple[str, str, str]], dict[str, str]]] = []
     node_pois: list[dict[str, Any]] = []
     warnings: list[str] = []
 
@@ -104,7 +197,14 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
                     tags = _tags(element)
                     if osm_id and tags:
                         ways.append((osm_id, refs, tags))
-                if element.tag in {"node", "way"}:
+                elif element.tag == "relation":
+                    relation_id = element.attrib.get("id")
+                    members = [(member.attrib.get("type", ""), member.attrib.get("ref", ""),
+                                member.attrib.get("role", "")) for member in element.findall("member")]
+                    tags = _tags(element)
+                    if relation_id and tags:
+                        relations.append((relation_id, members, tags))
+                if element.tag in {"node", "way", "relation"}:
                     element.clear()
     except ET.ParseError as exc:
         raise ValueError(f"invalid OSM XML: {exc}") from exc
@@ -116,6 +216,7 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
     pois = node_pois[:]
     other_areas: list[dict[str, Any]] = []
     road_nodes: dict[str, dict[str, Any]] = {}
+    ways_by_id = {osm_id: (refs, tags) for osm_id, refs, tags in ways}
 
     for osm_id, refs, tags in ways:
         coords = [nodes[ref] for ref in refs if ref in nodes]
@@ -149,6 +250,27 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
             item = _feature(osm_id, tags, {"type": "LineString", "coordinates": [list(p) for p in coords]})
             pois.append(item)
 
+    for relation_id, members, tags in relations:
+        if tags.get("type") not in {"multipolygon", "boundary"} or not _is_area(tags):
+            continue
+        geometry = _relation_area_geometry(relation_id, members, ways_by_id, nodes, warnings)
+        if geometry is None:
+            continue
+        item = {"source": {"type": "relation", "id": relation_id},
+                "tags": tags, "geometry": geometry}
+        if "name" in tags:
+            item["name"] = tags["name"]
+        if "building" in tags:
+            buildings.append(item)
+        elif tags.get("natural") == "water" or "water" in tags or tags.get("waterway") in {"riverbank", "dock"}:
+            water.append(item)
+        elif any(tags.get(key) in values for key, values in GREEN_KEYS.items()):
+            green.append(item)
+        elif POI_KEYS.intersection(tags):
+            pois.append(item)
+        else:
+            other_areas.append(item)
+
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "world_id": "sumy_ukraine",
@@ -166,7 +288,7 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
             "axis": "x east, y north",
         },
         "counts": {
-            "nodes": len(nodes), "ways": len(ways), "roads": len(roads),
+            "nodes": len(nodes), "ways": len(ways), "relations": len(relations), "roads": len(roads),
             "buildings": len(buildings), "water": len(water), "green_areas": len(green),
             "points_of_interest": len(pois), "other_areas": len(other_areas),
             "road_graph_nodes": len(road_nodes),
