@@ -5,19 +5,20 @@
 
 Updated: 2026-12-30.
 
-- [x] Identify the Sumy OpenStreetMap city relation (relation 3678531) and create an Overpass extraction query for roads, building ways, land use, green areas, waterways, public places and transit stop nodes.
-- [x] Add a small central-Sumy sample query for safe converter smoke tests.
-- [x] Add `tools/osm_to_sumy.py`, an offline OSM XML converter that projects WGS84 coordinates into local metric coordinates around Sumy and emits a versioned JSON intermediate dataset.
-- [x] Extract road centerlines and shared road-graph nodes, building footprints, mapped water features/river centerlines, green areas, public-place geometry and tagged POIs.
-- [x] Preserve OSM source IDs/tags and include ODbL attribution metadata in generated output.
-- [x] Add Python unit tests for local projection, feature conversion and malformed XML; wire them into Windows CI.
-- [x] Run the OSM converter's three Python regression tests successfully in Windows CI (run 52712016453, test step passed).
-- [ ] Confirm the Windows CMake configure, C++ build and existing CTest steps; they were still running when this progress note was updated.
-- [ ] Download and review a real Sumy OSM extract; no city extract has been committed or converted yet.
-- [ ] Add OSM relation multipolygon assembly (outer/inner rings), including relation-based water and land-use areas.
-- [ ] Generate sector-ready geometry/glTF and connect it to the regular gameplay camera and collision/navigation systems.
+- [x] Identify the Sumy OpenStreetMap city relation (relation 3678531) and create Overpass queries for a city extract and a central sample.
+- [x] Add `tools/osm_to_sumy.py`: offline OSM XML import, WGS84-to-local-metric projection, roads/road graph, building footprints, water features, green areas, public-place geometry and POIs.
+- [x] Assemble OSM multipolygon/boundary relation outer rings from member ways; assign inner rings as polygon holes and emit Polygon/MultiPolygon geometry.
+- [x] Preserve OSM source IDs/tags and ODbL attribution metadata.
+- [x] Add regression coverage for projection, roads/buildings/green/water/POIs, malformed XML, relation member stitching and inner rings.
+- [x] Windows CI run 52712731833 passed the Python OSM tests, CMake configure, C++ build and CTest.
+- [x] Add `tools/sumy_json_to_gltf.py`: build embedded glTF 2.0 with road ribbons, extruded building shells, flat park/water surfaces, stream/river ribbons and basic PBR material factors.
+- [x] Add Python tests for concave footprint triangulation, building extrusion, roads, park/water geometry and glTF material/accessor references.
+- [ ] Confirm the latest Windows CI run for all Python world-data tests plus the C++ build/CTest (run 52712941211 is in progress).
+- [ ] Download and inspect a real Sumy OSM extract; no real city extract has yet been converted into a 3D sector.
+- [ ] Connect generated sectors to the regular gameplay camera, collision/navigation and sector streaming.
+- [ ] Add terrain elevation, sidewalks, curbs, road markings, facade details, windows, roofs and street furniture.
 
-The converter is a first data-pipeline tool, not a finished city importer or rendered city. It currently processes OSM nodes and ways; it does not yet assemble relation multipolygons, generate 3D meshes, create building heights where absent, or integrate city sectors into the runtime. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
+The pipeline now reaches intermediate 3D glTF generation from OSM-derived JSON, but no real Sumy extract has yet been downloaded and rendered. The first glTF builder is an intentionally simple blockout: building heights use OSM height/levels tags or a 9 m placeholder, and polygons with inner holes are skipped at mesh generation rather than filled incorrectly. The GPU scene diagnostic can load a generated glTF, but physical GPU runtime verification and integration into the regular game world remain pending. See `data/osm/README.md` and `docs/SUMY_CITY_DATA_PIPELINE.md`.
 
 Updated: 2026-12-29
 
