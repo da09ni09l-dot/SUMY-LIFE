@@ -140,3 +140,12 @@ The GPU glTF scene path now reads each material's `normalTexture` image referenc
 Implementation commits: `727e718`, `f0d06bd`, `432d2a2`, `b7782d0`, `96e921d`, `a96257f`, `767ce08`, `7dc1f75`, `11aa316`.
 
 Verification status: code and regression tests are committed, but Windows CI / DXC shader compilation have not yet been confirmed for this change set. Physical GPU visual validation is still pending. This remains part of the opt-in GPU glTF diagnostic path; the normal application launch still uses the software renderer. Current limitation: a single glTF image referenced as both base-color and normal-map data is rejected because those texture roles require different GPU color-space formats; texture transforms and alternate UV sets are not yet handled.
+
+
+## Residential night-lighting geometry prototype — 2026-12-30
+
+The OSM-to-glTF sector generator now separates a deterministic subset of facade windows into a dedicated `window_lit` mesh (approximately one in five panels) with a warm emissive material, while retaining the remaining windows in the normal glazing mesh. Entrance details also receive a small dedicated `entrance_light` mesh and emissive material. The selection is stable across rebuilds so the same windows remain lit in the exported sample.
+
+Implementation commits: `fe6cc38` (generator), `0c31f5b` (regression tests). The test asserts that both night-window and entrance-lamp meshes are generated.
+
+Scope and limitations: this is currently a static night-appearance variant in the exported glTF, not yet a runtime day/night switch or occupancy simulation. It does not yet track whether the player or an NPC is inside a particular apartment, persist individual room-light states, or activate/deactivate nearby interior lights. The normal game renderer still needs emissive-material support and time-of-day integration before this becomes visible as dynamic lighting in gameplay. Windows CI for this change is pending.
