@@ -69,7 +69,8 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
     warnings: list[str] = []
 
     try:
-        for event, element in ET.iterparse(input_path, events=("end",)):
+        with input_path.open("rb") as source_stream:
+            for event, element in ET.iterparse(source_stream, events=("end",)):
             if element.tag == "node":
                 osm_id = element.attrib.get("id")
                 if not osm_id:
@@ -102,7 +103,8 @@ def convert_osm(input_path: Path, output_path: Path, origin_lat: float, origin_l
                 tags = _tags(element)
                 if osm_id and tags:
                     ways.append((osm_id, refs, tags))
-            element.clear()
+                if element.tag in {"node", "way"}:
+                    element.clear()
     except ET.ParseError as exc:
         raise ValueError(f"invalid OSM XML: {exc}") from exc
 
