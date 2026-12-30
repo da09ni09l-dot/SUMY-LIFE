@@ -1,0 +1,23 @@
+[out:xml][timeout:180];
+area(3603678531)->.sumy;
+(
+  way(area.sumy)["highway"];
+  way(area.sumy)["building"];
+  way(area.sumy)["landuse"];
+  way(area.sumy)["leisure"];
+  way(area.sumy)["natural"];
+  way(area.sumy)["waterway"];
+  way(area.sumy)["water"];
+  way(area.sumy)["amenity"];
+  way(area.sumy)["shop"];
+  way(area.sumy)["tourism"];
+  way(area.sumy)["historic"];
+  node(area.sumy)["amenity"];
+  node(area.sumy)["shop"];
+  node(area.sumy)["public_transport"];
+  node(area.sumy)["highway"="bus_stop"];
+  node(area.sumy)["railway"~"^(tram_stop|station)$"];
+);
+out body;
+>;
+out skel qt;
