@@ -115,6 +115,12 @@ OpenStreetMap is the primary candidate for vector geography under ODbL with attr
   - [x] Reject non-finite GPU scene instance transforms before upload (Windows CI run 51735806134)
   - [ ] Render loaded meshes in the regular scene with gameplay camera matrices, materials, and textures
 - [ ] Terrain and road data pipeline
+  - [x] Identify Sumy OSM city relation and add Overpass queries for city and central sample extracts
+  - [x] Add offline OSM XML to local-metric JSON converter with roads, building footprints, waterways, green areas and POIs
+  - [x] Add converter regression tests and Windows CI execution
+  - [ ] Import and review a real Sumy OSM extract
+  - [ ] Assemble OSM relation multipolygons and inner rings
+  - [ ] Generate 3D sector meshes and load them into the regular gameplay scene
 - [ ] City-sector streaming
 - [ ] Building placement and LOD
 - [ ] Collision and navigation foundations
