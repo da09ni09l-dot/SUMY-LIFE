@@ -26,7 +26,7 @@ class SumySectorBuilderTests(unittest.TestCase):
     def test_builds_embedded_gltf_with_extruded_building_and_road(self):
         world = {
             "roads": [{
-                "tags": {"highway": "residential"},
+                "tags": {"highway": "primary"},
                 "geometry": {"type": "LineString", "coordinates": [[0, 0], [20, 0], [20, 20]]}
             }],
             "buildings": [{
