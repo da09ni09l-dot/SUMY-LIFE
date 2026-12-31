@@ -13,6 +13,7 @@ from typing import Any
 
 MATERIALS = {
     "road": {"name": "Asphalt", "pbrMetallicRoughness": {"baseColorFactor": [0.16, 0.17, 0.18, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.92}},
+    "road_marking": {"name": "White road lane markings", "pbrMetallicRoughness": {"baseColorFactor": [0.88, 0.87, 0.79, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.86}},
     "building": {"name": "Building plaster", "pbrMetallicRoughness": {"baseColorFactor": [0.68, 0.63, 0.54, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.88}},
     "balcony": {"name": "Concrete balcony slabs and metal railings", "pbrMetallicRoughness": {"baseColorFactor": [0.40, 0.41, 0.40, 1.0], "metallicFactor": 0.22, "roughnessFactor": 0.78}},
     "roof_detail": {"name": "Flat roof parapet and coping", "pbrMetallicRoughness": {"baseColorFactor": [0.48, 0.46, 0.42, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}},
@@ -476,6 +477,43 @@ def _add_road_edges(sidewalk: MeshBuilder, curb: MeshBuilder,
     return sidewalk_segments, curb_segments
 
 
+
+def _add_road_markings(builder: MeshBuilder, coords: list[list[float]],
+                       road_width: float, highway: str) -> int:
+    """Add broken centre-line paint to larger two-way urban roads."""
+    if highway not in {"trunk", "primary", "secondary", "tertiary"} and not (
+        highway == "residential" and road_width >= 6.5
+    ):
+        return 0
+    dash_length = 3.0
+    gap_length = 5.0
+    half_marking = 0.065
+    added = 0
+    for i in range(len(coords) - 1):
+        ax, az = float(coords[i][0]), float(coords[i][1])
+        bx, bz = float(coords[i + 1][0]), float(coords[i + 1][1])
+        dx, dz = bx - ax, bz - az
+        length = math.hypot(dx, dz)
+        if length < 1.0:
+            continue
+        tx, tz = dx / length, dz / length
+        nx, nz = -tz * half_marking, tx * half_marking
+        distance = 1.0
+        while distance < length - 0.5:
+            end = min(distance + dash_length, length - 0.25)
+            if end <= distance:
+                break
+            a = (ax + tx * distance + nx, -0.012, az + tz * distance + nz)
+            b = (ax + tx * end + nx, -0.012, az + tz * end + nz)
+            c = (ax + tx * end - nx, -0.012, az + tz * end - nz)
+            d = (ax + tx * distance - nx, -0.012, az + tz * distance - nz)
+            builder.triangle(a, c, b, (0.0, 1.0, 0.0))
+            builder.triangle(a, d, c, (0.0, 1.0, 0.0))
+            added += 1
+            distance += dash_length + gap_length
+    return added
+
+
 def _add_bus_stop(builder: MeshBuilder, point: list[float]) -> None:
     """Create a compact, upright blue bus-stop sign at an OSM stop node."""
     x, z = float(point[0]), float(point[1])
@@ -531,6 +569,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
     road_segments = 0
     sidewalk_segments = 0
     curb_segments = 0
+    road_marking_segments = 0
     for road in world.get("roads", []):
         tags = road.get("tags", {})
         highway = tags.get("highway", "residential")
@@ -541,6 +580,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
             pass
         for line in _clip_polyline(road["geometry"]["coordinates"], clip_bounds):
             road_segments += _add_road(builders["road"], line, width)
+            road_marking_segments += _add_road_markings(builders["road_marking"], line, width, highway)
             side_count, curb_count = _add_road_edges(builders["sidewalk"], builders["curb"], line, width)
             sidewalk_segments += side_count
             curb_segments += curb_count
@@ -688,6 +728,7 @@ def build_gltf(world: dict[str, Any], output_path: Path) -> dict[str, int]:
         "facade_window_panels": window_count,
         "night_illuminated_window_panels": lit_window_count,
         "road_segments": road_segments,
+        "road_marking_segments": road_marking_segments,
         "sidewalk_segments": sidewalk_segments,
         "curb_segments": curb_segments,
         "green_polygons": green_count,
