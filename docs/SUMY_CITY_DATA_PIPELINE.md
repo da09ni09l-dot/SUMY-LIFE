@@ -1,6 +1,6 @@
 # Sumy city data pipeline
 
-Status: planning/specification; no real-world map extract has been imported yet.
+Status: first central-Sumy OSM extract has been converted to a glTF blockout; regular gameplay-scene integration and citywide sector validation remain pending.
 Research date: 2026-12-30.
 
 ## Goal
@@ -76,7 +76,7 @@ Convert source data into engine-independent intermediate data, then into runtime
 - [ ] Emit versioned sector files and a manifest.
 
 ### Stage C — first in-engine world
-- [ ] Render road surfaces, sidewalks and building footprints from imported geometry.
+- [ ] Render road surfaces, sidewalks, lane markings and building footprints from imported geometry.
 - [ ] Extrude simple building massing using known heights/levels and conservative fallback heights where missing.
 - [ ] Add terrain and water geometry; model Psel and bridges as important geographic anchors.
 - [ ] Add road markings, curbs, crossings and street props as a separate authored-detail pass.
@@ -106,7 +106,7 @@ The exact boundary is to be chosen after inspecting OSM coverage and balancing t
 
 ## Technical integration with current engine
 
-Current repository already has a glTF 2.0 loader and an opt-in GPU scene diagnostic path. The immediate integration goal is to render imported city meshes in the regular scene with the gameplay camera; OSM conversion should initially emit a simple intermediate representation and/or glTF assets so the existing asset pipeline can be exercised.
+Current repository already has a glTF 2.0 loader and an opt-in GPU scene diagnostic path. A first central-Sumy glTF blockout now exists, including generated road markings on larger road classes. The immediate integration goal is to render imported city meshes in the regular scene with the gameplay camera; OSM conversion should initially emit a simple intermediate representation and/or glTF assets so the existing asset pipeline can be exercised.
 
 Do not mark the city pipeline complete merely because OSM data parses. Completion requires:
 1. deterministic import output;
