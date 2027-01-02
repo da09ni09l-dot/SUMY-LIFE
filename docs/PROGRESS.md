@@ -1,3 +1,11 @@
+## Automated 3D sector preview image — 2027-01-02
+
+Added `tools/render_sumy_sector_preview.py`, a Blender background renderer that imports the actual generated sector glTF, frames its mesh bounds, adds neutral presentation lighting and writes a 1600×900 PNG. The Sumy sector workflow now installs Blender, renders this PNG after the OSM-to-glTF build, checks that the image exists, and includes it in the uploaded sector artifact.
+
+This is an authentic render of the generated OSM-derived 3D geometry, not a screenshot of the interactive game runtime. It is intended as the first visual review artifact while the sector is not yet integrated into ordinary gameplay rendering. The new workflow step has been committed; its first CI execution and resulting PNG are not yet verified.
+
+Implementation commits: `b922a19` (preview renderer), `ccb1b88` (workflow integration).
+
 ## Road lane markings — 2026-12-31
 
 The OSM-to-glTF generator now adds broken white centre-line markings to trunk, primary, secondary and tertiary roads, plus residential roads only when the mapped road width is at least 6.5 m. Markings are generated as a separate material mesh and included in sector statistics. Regression coverage checks that the test primary road produces lane-marking geometry.
