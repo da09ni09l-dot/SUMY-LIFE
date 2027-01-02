@@ -209,6 +209,17 @@ jobs:
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
 
+      - name: Render a preview image of the generated 3D sector
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes blender
+          blender --background --python tools/render_sumy_sector_preview.py -- \
+            "build/$AREA_SLUG/$AREA_SLUG.gltf" \
+            "build/$AREA_SLUG/$AREA_SLUG-preview.png"
+          test -s "build/$AREA_SLUG/$AREA_SLUG-preview.png"
+
       - name: Upload generated Sumy sector
         uses: actions/upload-artifact@v4
         with:
